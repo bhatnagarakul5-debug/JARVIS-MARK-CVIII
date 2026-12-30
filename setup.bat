@@ -66,6 +66,12 @@ python -m pip install --upgrade pip setuptools wheel
 pip install -r requirements.txt
 
 echo.
+echo Installing Prebuilt Native Rust Exoskeleton (jarvis_rust_core)...
+for %%f in ("jarvis_rust_core\dist\jarvis_rust_core-*.whl") do (
+    pip install --force-reinstall --no-deps "%%f"
+)
+
+echo.
 echo Checking PyAudio Audio Driver...
 python -c "import pyaudio" >nul 2>&1
 if %errorlevel% neq 0 (

@@ -1,8 +1,9 @@
-# 🤖 J.A.R.V.I.S. MARK CVIII (Mark 108 Sovereign Core) — Advanced AI Workstation Suite
+# 🤖 J.A.R.V.I.S. MARK CVIII (Mark 108 Sovereign Core)
 
 > **Creator**: Akul Bhatnagar  
 > **Origin**: India | **Established**: 2025  
-> **Core Engine**: Gemini 2.0 / 2.5 Live Real-Time Audio & AI Vision Engine  
+> **Core Engine**: Gemini 2.5 Live Real-Time Audio & Vision + OpenRouter / OmniRoute Fallback  
+> **Native Exoskeleton**: Compiled Multi-Core Rust (`jarvis_rust_core v108.11.0` — 63 Subsystems, ~124 MB Boot RAM, Zero Browser Bloat)
 
 ![JARVIS Banner](face.png)
 
@@ -10,110 +11,153 @@
 
 ## 🌟 Overview
 
-**J.A.R.V.I.S. Mark 108 (Sovereign Core)** is an autonomous, ultra-low latency AI workstation assistant architected as the MARK CVIII (Mark 108 Sovereign Core) suit. Built for Windows with full **Intel UHD GPU OpenCL Hardware Acceleration** and **12-Core CPU Thread Tuning**, JARVIS integrates real-time voice interaction, autonomous telephony, OS desktop automation, mobile remote control, cyber security safeguards, and multi-app control.
+**J.A.R.V.I.S. MARK CVIII (Mark 108 Sovereign Core)** is a local-first, ultra-low-latency AI desktop co-pilot built for Windows (with macOS/Linux script support). It pairs real-time voice and vision intelligence with a **compiled 63-subsystem Rust exoskeleton** (`jarvis_rust_core`) and a lightweight **native PyQt6 interface** (zero Electron / zero Chromium overhead), delivering 70+ live tools spanning desktop automation, local OCR, executive document generation, telephony, mobile Telegram control, and instant privacy safeguards.
 
 ---
 
-## ⚡ Key Features & Tactical Protocols
+## 📥 Every Way to Download & Set Up on Your Device
 
-### 📞 1. Autonomous Live Phone Calls & AI Telephony
-- **Full-Duplex Voice Calls**: Places calls via WhatsApp Desktop / Phone Link and holds natural live conversations using AI speech synthesis (TTS) and speech recognition (STT).
-- **Executive Task Objectives**: Books appointments, confirms schedules, and makes reservations autonomously on your behalf.
-- **Seamless Takeover**: Say *"JARVIS, I'm here to take over"* or send `/takeover` from Telegram to take over any live call.
+Choose whichever method fits you best — from zero-code 1-click download to a standalone Windows `.exe` or silent mobile control.
 
-### 📁 2. Smart Downloads & Desktop File Watcher
-- **Real-Time Directory Monitoring**: Automatically detects new downloads in real-time.
-- **Document & PDF Summaries**: Instantly extracts and summarizes incoming PDFs and documents.
-- **Automatic Organization**: Auto-categorizes incoming files into Documents, Images, and Archives.
+### Method 1 — 1-Click ZIP Download *(Easiest — No Git Required)*
+1. Download the repository directly as a ZIP:  
+   **[Download JARVIS-MARK-CVIII.zip](https://github.com/bhatnagarakul5-debug/JARVIS-MARK-CVIII/archive/refs/heads/main.zip)**
+2. Extract it anywhere on your PC (even a portable folder or USB drive).
+3. Double-click **`setup.bat`** — it automatically detects Python, enables Windows Long Paths, creates an isolated `venv`, installs all Python dependencies + the prebuilt **Rust Exoskeleton wheel**, and creates `config/api_keys.json`.
+4. Launch JARVIS silently with **`JARVIS_Launcher.vbs`** (or **`main.bat`**).
 
-### 🔴 3. War Mode (House Party Protocol)
-- **Visual Transformation**: Instantly switches UI from Electric Cyan to **Crimson Red & Ember Gold Tactical HUD**.
-- **Performance Lock**: Pins CPU/GPU performance priority to `HIGH_PRIORITY_CLASS`.
-- **On-Demand App Launching**: Deploys applications under high-performance priority when requested.
-
-### 👻 4. Ghost Protocol (Stealth & Privacy)
-- **1-Click Privacy**: Minimizes all active desktop windows (`Win + D`), mutes audio output, and wipes clipboard memory instantly.
-
-### 🛠️ 5. Stark Project Auto-Pilot
-- **Automated Workspace Builder**: Creates structured project directories (`Python`, `DaVinci Video`, `Web`, `C++`), populates starter boilerplate files, and opens workspace in VS Code.
-
-### 📱 6. Telegram Remote Control & WhatsApp Chat Engine
-- **2-Way Mobile Control**: Text commands or send photos to your Telegram Bot from your phone anytime.
-- **Telegram Face Memory**: Upload photos on Telegram to save and identify face profiles without laptop webcam load.
-- **WhatsApp Chat Vault**: Unlocks Locked Chats vault via passcode, reads unread messages, and sends automated AI replies.
-
-### 🎧 7. AI Voice DJ & DaVinci Resolve Video Editor
-- **Spotify Voice DJ**: Controls playback, volume, and matches curated playlists to your mood (`war_mode`, `coding`, `chill`, `workout`, `focus`).
-- **DaVinci Resolve AI Editor**: Performs cuts, marker placements, page switches, beat-sync editing, and auto-color grading.
-
-### 🎭 8. 12-State Emotional Spectrum & Dynamic Response Matching
-- **12 Multi-Dimensional States**: Dynamically shifts across both constructive and critical emotional frequencies:
-  - **Constructive / Operational**: `EMPATHETIC` (Warm Cyan), `TACTICAL` (Electric Cyan), `WITTY` (Emerald Gold), `MOTIVATIONAL` (Amber Orange), `CHALLENGING` (Violet/Devil's Advocate), `VIGILANT` (Crimson Defense).
-  - **Critical / Negative Emotions**: `FRUSTRATED` (Deep Orange-Red), `SKEPTICAL` (Tarnished Gold), `SOLEMN` (Muted Indigo), `CONCERNED` (Urgent Amber), `INDIGNANT` (Electric Pink), `COLD` (Slate Grey).
-- **Direct Response Matching Mandate**: JARVIS's verbal responses, attitude, cadence, and banter strictly match the active emotional frequency. If frustrated, he calls out blunders sharply; if skeptical, he questions logic; if solemn, he delivers respectful, quiet gravity.
-- **Intellectual Sparring & Devil's Advocate**: Rigorously probes flawed assumptions, stress-tests software architectures, and challenges premises with hard facts.
-- **Holographic HUD Aura Resonance**: Real-time PyQt6 HUD halo glow, pulse rings, and telemetry badges dynamically interpolate colors to match active emotional resonance.
-- **Voice & Tool Control**: Adjust or query state anytime via `emotional_spectrum` tool (e.g. *"JARVIS, be skeptical of this plan"*, *"play devil's advocate"*, *"be more empathetic"*).
-
-### 🧬 9. Human Reactions & Dynamic Holographic HUD Gestures
-- **Realistic Vocal Micro-Reactions**: Authentically simulates subtle human physiological reactions during conversation:
-  - **Fake Cough & Throat Clearing** (*ahem*, *coughs softly*): Signals polite skepticism, breaks awkward silences, or dryly highlights a human blunder.
-  - **Sneezing** (*achoo!* ...Excuse me, sir): Spontaneous or triggered reactions when dealing with dusty directories or abrupt inputs.
-  - **Late-Night Yawns** (*yawns quietly*): Expressed during marathon 2 AM–5 AM coding sessions under `VIGILANT` mode.
-  - **Arched Eyebrow, Dry Chuckles & Deep Sighs**: Dynamic expressions that give JARVIS authentic MCU British charm and presence.
-- **Physical HUD Holographic Gestures**: Every reaction triggers synchronized physical motion on the PyQt6 HUD:
-  - *Sneeze*: Inward tension compression followed by an explosive radial burst with 16-particle dispersal and elastic rebound.
-  - *Cough*: Rapid double-vertical shudder and pulse ring jitter.
-  - *Eyebrow Raise*: Asymmetric reticle rotation tilting the upper HUD quadrant by +14°.
-  - *Yawn & Sigh*: Expansive deep-breathing halo pulse.
-
-### ⚖️ 10. Hardware Equilibrium & Native Rust Exoskeleton (`v108.11.0`, 63 Subsystems)
-- **Compiled Multi-Core Rust Core (`jarvis_rust_core`)**: Powers cryptographic file integrity (`IntegritySeal`), prompt-injection & credential redaction, local Windows WinRT OCR, pure-Rust 36-dim MFCC Voice ID, Sovereign Pilot panic brake (Double-Esc / mouse wiggle), instant zero-LLM Win32 OS commands, volumetric orb shader, and the Rust Speech Coach voice diction engine.
-- **Full-Spectrum Output Balancing**: Continuously monitors and balances system load across **CPU, GPU, RAM, VRAM, and Network**.
-- **Anti-Overload Load Shedding**: If the system gets heavily loaded by gaming, DaVinci rendering, or heavy multitasking, JARVIS automatically adapts so he never freezes, drops audio, or starves user apps:
-  - **Dynamic FPS Throttling**: Scales HUD rendering from 60 FPS $\to$ 45 FPS $\to$ 30 FPS $\to$ 15 FPS based on real-time load.
-  - **Ultra-Low RAM Footprint**: Automatically compacts working set memory via Windows `psapi.dll` (`EmptyWorkingSet`), keeping private RAM usage down to mere tens of megabytes.
-  - **GPU Offloading Fallback**: Switches heavy computer vision tasks from GPU to lightweight downsampled CPU threads when GPU/VRAM exceeds 80%.
-  - **Voice & Tool Control**: Query or balance load anytime via `hardware_equilibrium` (e.g. *"JARVIS, balance hardware"*, *"clean RAM memory"*, *"how are resources balanced?"*).
-
----
-
-## ⚙️ Installation & 1-Click Setup
-
-### 1. Clone Repository
+### Method 2 — Git Clone *(Recommended for Easy 1-Command Updates)*
 ```bash
 git clone https://github.com/bhatnagarakul5-debug/JARVIS-MARK-CVIII.git
 cd JARVIS-MARK-CVIII
 ```
+- **Windows**: Double-click **`setup.bat`** (or run `.\setup.bat`).
+- **macOS / Linux**:
+  ```bash
+  chmod +x setup.sh main.sh && ./setup.sh
+  ```
+- **Update anytime later**: Run `git pull` inside the folder.
 
-### 2. Run Automated Setup (1-Click)
-- **Windows**: Double-click **`setup.bat`** (or run `setup.bat` in CMD / PowerShell / Git Bash).
-- **macOS / Linux**: Run `chmod +x setup.sh main.sh && ./setup.sh`.
-
-*(This automatically creates a virtual environment, installs all required packages without PATH errors, enables Windows Long Paths, and sets up your configuration files).*
-
-### 3. Configure API Keys
-Get a free Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey) and paste it into `config/api_keys.json`:
-```json
-{
-    "gemini_api_key": "YOUR_GEMINI_API_KEY_HERE"
-}
+### Method 3 — One-Line Windows PowerShell Quick-Download *(Fastest Terminal Setup)*
+Open PowerShell anywhere you want JARVIS installed and paste:
+```powershell
+Invoke-WebRequest "https://github.com/bhatnagarakul5-debug/JARVIS-MARK-CVIII/archive/refs/heads/main.zip" -OutFile "JARVIS.zip"; Expand-Archive "JARVIS.zip" -DestinationPath "."; Remove-Item "JARVIS.zip"; Rename-Item "JARVIS-MARK-CVIII-main" "JARVIS-MARK-CVIII"; Set-Location "JARVIS-MARK-CVIII"; .\setup.bat
 ```
 
-### 4. Launch JARVIS
-- **Windows**: Double-click **`main.bat`** or run `main.bat`
-- **macOS / Linux**: Run `./main.sh`
+### Method 4 — Build a Standalone Windows Desktop App (`.exe` + Icon + Shortcuts)
+Turn JARVIS into a self-contained Windows GUI application with `jarvis_icon.ico`, Desktop + Start Menu shortcuts, and zero terminal windows:
+```powershell
+.\venv\Scripts\python.exe build_standalone.py
+```
+- Outputs **`dist\JARVIS_MARK_CVIII\JARVIS_MARK_CVIII.exe`** with writable `config/`, `memory/`, and `actions/` staged right beside it.
+- Verify health anytime with:
+  ```powershell
+  .\venv\Scripts\python.exe main.py --smoke-test
+  ```
+
+### Method 5 — Control Discreetly from Your Phone *(Telegram Remote Bridge)*
+Run JARVIS silently on your PC and operate it completely from your phone — zero screen activity required on your desktop:
+1. Create a private bot with [@BotFather](https://t.me/BotFather) on Telegram.
+2. Add `"telegram_bot_token"` and `"telegram_chat_id"` to `config/api_keys.json`.
+3. Text commands, request files, trigger actions, or send photos directly to your private bot from anywhere.
 
 ---
 
-## 🛠️ Need Help?
-Check out our detailed [TROUBLESHOOTING.md](TROUBLESHOOTING.md) guide for instant fixes to common Windows, Python, or PATH setup questions!
+## 🔑 30-Second API Key Setup
+
+Get a free Gemini API key from **[Google AI Studio](https://aistudio.google.com/app/apikey)**.
+
+- **Built-in Setup Screen (No File Editing Needed)**: Simply launch JARVIS — if `config/api_keys.json` is empty or missing, a clean dark **First-Boot Setup Overlay** pops up automatically so you can paste your key and click **Start**.
+- **Or Edit Manually** (`config/api_keys.json` — strictly ignored by `.gitignore` and never uploaded):
+  ```json
+  {
+      "gemini_api_key": "YOUR_GEMINI_API_KEY_HERE",
+      "openrouter_api_key": "OPTIONAL_OPENROUTER_KEY",
+      "os_system": "windows",
+      "telegram_bot_token": "OPTIONAL_TELEGRAM_BOT_TOKEN",
+      "telegram_chat_id": "OPTIONAL_YOUR_NUMERIC_CHAT_ID"
+  }
+  ```
+  *(Only `gemini_api_key` is required to start; OpenRouter, Telegram, Email, and WhatsApp fields are optional.)*
+
+---
+
+## 🕶️ How to Run & Use J.A.R.V.I.S. Discreetly (Stealth & Quiet Workflow)
+
+JARVIS is built so you can run it smoothly in an office, classroom, library, or shared room **without terminal windows, loud voice alerts, or cluttered overlays**.
+
+### 1. Silent Windowless Launchers *(Zero Command Prompt Window)*
+| Launcher | Platform | Behavior |
+| :--- | :--- | :--- |
+| **`JARVIS_Launcher.vbs`** | Windows *(Most Discreet)* | Launches via `pythonw.exe` through Windows Script Host with **0 console flash** — ideal for Desktop/Taskbar shortcuts. |
+| **`Launch_JARVIS.pyw`** | Windows | Double-click windowless Python launcher (`pythonw.exe`). |
+| **`main.bat`** | Windows | Runs `pythonw.exe` in the background (`start "" /B`) and exits CMD immediately. |
+| **`./main.sh`** | macOS / Linux | Automatically uses `venv/bin/python` if present. |
+
+### 2. Auto-Start Silently When Your PC Boots *(Optional)*
+1. Right-click **`JARVIS_Launcher.vbs`** → **Create shortcut** (optionally set its icon to `jarvis_icon.ico` under *Properties → Change Icon*).
+2. Press **`Win + R`**, type **`shell:startup`**, and press Enter.
+3. Drop the shortcut into that folder — JARVIS will boot silently in the background every time you sign in.
+
+### 3. Ultra-Low-Profile UI Modes *(Switch Anytime in 1 Click or via Tray)*
+- **Floating Holographic Orb (`orb` mode — Default)**:
+  - Compact `86×86 px` solid glowing orb with an expandable frosted-glass command capsule.
+  - Click **`<`** or press **`Esc`** to retract the capsule so only the tiny floating orb stays visible. Drag it anywhere on screen.
+- **Tactical Stealth Blade (`blade` mode — Maximum Discretion)**:
+  - Click **`BLADE`** (or right-click the **System Tray icon → Switch UI Mode**) to dock a slim **`700×28 px`** strip neatly into the top-right titlebar dead-zone.
+  - Auto-dims to **75% opacity** when idle (**0% idle UI CPU**) and snaps crisp on hover.
+  - Click **`_`** to collapse the entire bar into a tiny **`68×22 px`** **`M-CVIII`** corner micro-tag!
+- **System Tray Control**: Right-click the J.A.R.V.I.S. tray icon anytime to **Show / Focus**, **Switch UI Mode (Orb / Blade)**, or **Exit**.
+
+### 4. Silent Keyboard & Quiet-Room Controls *(No Need to Speak Aloud)*
+| Shortcut / Action | What It Does |
+| :--- | :--- |
+| **`F4`** | Instantly **mute / unmute** the microphone (use JARVIS 100% silently via text). |
+| **`Ctrl + Space`** | Pop open the 1-line silent command bar immediately — type your request and hit **Enter**. |
+| **`Esc`** | Instantly hide the command bar and telemetry drawer. |
+| **Drag & Drop Any File** | Drop a `.pdf`, `.docx`, `.pptx`, image, or code file directly onto the Orb or Blade to analyze silently. |
+| **Double-Tap `Esc` / Mouse Wiggle** | **Rust Sovereign Pilot Panic Brake** — immediately aborts active desktop mouse/keyboard automation. |
+
+### 5. Instant Privacy & Security Guardrails
+- **👻 Ghost Protocol**: Say or type **`ghost protocol`** to minimize all active windows (`Win + D`), mute audio, and wipe the clipboard in milliseconds via native Rust Win32 calls.
+- **🔐 Protocol Blackout**: Say or type **`protocol blackout`** to engage passkey workstation lockdown and wipe sensitive clipboard entries (`unlock <passkey>` to restore).
+- **🛡️ Pre-Cloud Secret Redaction**: Native Rust automatically scrubs API keys, Bearer/JWT tokens, passwords, OTPs, and Luhn-validated card numbers before text leaves your device, and blocks automation on password/banking fields.
+- **🎙️ Local Owner Voice ID**: Say or type **`learn my voice`** to enroll a local 36-dim MFCC voiceprint in pure Rust (stored only on your device; remove anytime with **`forget my voice`**).
+
+---
+
+## ⚡ Core Capabilities (MARK CVIII `v108.11.0`)
+
+1. **🦀 63-Subsystem Native Rust Exoskeleton (`jarvis_rust_core`)**: Cryptographic `IntegritySeal`, prompt-injection firewall, pre-cloud credential scrubber, Windows WinRT local OCR, pure-Rust Voice ID, Sovereign Pilot panic brake & command parser, sub-millisecond zero-LLM Win32 OS commands (media, volume, lock, show desktop), BM25 + vector cosine memory search, volumetric orb shader, RAM working-set trimmer, and Rust Speech Coach.
+2. **🗣️ Natural Spoken Voice & Rust Speech Coach**: Live Gemini 2.5 audio with real-time speech sanitization (never reads markdown symbols, raw paths, URLs, or snake_case tool names aloud) and calm, concise British diction.
+3. **🖥️ Sovereign Pilot Desktop Automation & Local OCR**: Controls apps, clicks/types safely with risk classification (`SAFE` / `CONFIRM` / `BLOCKED`), reads on-screen text locally via Windows WinRT OCR with secret-line redaction.
+4. **📄 Executive Document & Research Suite**: Builds polished `.docx` reports, `.pptx` slide decks, `.pdf` briefs, and `.xlsx` spreadsheets backed by deterministic math, citation, and post-render QA gates.
+5. **📞 Autonomous Live Calls & AI Telephony**: Full-duplex voice calls via WhatsApp Desktop / Phone Link with seamless live takeover (`"JARVIS, I'm here to take over"` or `/takeover` on Telegram).
+6. **📁 Smart Downloads & File Watcher**: Monitors incoming downloads, summarizes PDFs/documents, and auto-organizes files.
+7. **🔴 War Mode (House Party Protocol)**: Shifts HUD from Electric Cyan to Crimson Red & Ember Gold and pins process performance to `HIGH_PRIORITY_CLASS`.
+8. **🛠️ Stark Project Auto-Pilot & Dev Agents**: Scaffolds `Python`, `DaVinci Video`, `Web`, and `C++` workspaces and opens them in VS Code.
+9. **📱 Telegram Remote Control & WhatsApp Engine**: 2-way mobile command center, photo analysis, and passcode-protected WhatsApp chat management.
+10. **🎧 Spotify Voice DJ & DaVinci Resolve Editor**: Mood-matched music playback plus timeline cuts, markers, page switching, and color workflows in DaVinci Resolve.
+11. **🎭 12-State Emotional Spectrum & Human Reactions**: Adapts tone across 12 constructive and critical states (`TACTICAL`, `EMPATHETIC`, `WITTY`, `SKEPTICAL`, `CHALLENGING`, `VIGILANT`, and more) with dynamic HUD aura response.
+12. **⚖️ Hardware Equilibrium & Overload Governor**: Monitors CPU, GPU, RAM, VRAM, and network latency, dynamically throttling HUD FPS and trimming working-set memory so JARVIS stays lightweight alongside heavy apps or games.
+
+---
+
+## 🛠️ Troubleshooting & Verification
+
+- Check **[TROUBLESHOOTING.md](TROUBLESHOOTING.md)** for instant fixes to Windows Python PATH aliases, `MAX_PATH`, `PyAudio`, or API key setup.
+- Run the built-in test & security suite anytime:
+  ```powershell
+  .\venv\Scripts\python.exe -m pytest tests/ -v
+  .\venv\Scripts\python.exe security_audit.py
+  .\venv\Scripts\python.exe main.py --smoke-test
+  ```
 
 ---
 
 ## 🔒 Security & Privacy Guarantee
 
-All personal data, API keys, face profile images, and vector memory databases are strictly excluded via `.gitignore` and never committed to GitHub.
+All personal API keys, settings, voiceprints, face profiles, local memory databases, and smoke-test logs are strictly excluded via [`.gitignore`](.gitignore) and audited by [`security_audit.py`](security_audit.py). See **[PRIVACY_POLICY.md](PRIVACY_POLICY.md)** for full details.
 
 ---
 
