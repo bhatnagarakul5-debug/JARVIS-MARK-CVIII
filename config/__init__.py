@@ -1,7 +1,9 @@
 import json, os
 from pathlib import Path
 
-_CONFIG_PATH = Path(__file__).parent / "api_keys.json"
+from core.app_paths import get_base_dir
+
+_CONFIG_PATH = get_base_dir() / "config" / "api_keys.json"
 
 def get_config() -> dict:
     with open(_CONFIG_PATH, "r", encoding="utf-8") as f:

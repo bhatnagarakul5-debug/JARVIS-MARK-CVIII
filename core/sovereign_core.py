@@ -25,7 +25,9 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 ACTIONS_DIR = BASE_DIR / "actions"
 MEMORY_DIR = BASE_DIR / "memory"
 SOVEREIGN_STATE_PATH = MEMORY_DIR / "sovereign_state.json"

@@ -1,4 +1,4 @@
-# 🤖 J.A.R.V.I.S. Mark 108 (Sovereign Core) — Advanced AI Workstation Suite
+# 🤖 J.A.R.V.I.S. MARK CVIII (Mark 108 Sovereign Core) — Advanced AI Workstation Suite
 
 > **Creator**: Akul Bhatnagar  
 > **Origin**: India | **Established**: 2025  
@@ -31,27 +31,22 @@
 - **Performance Lock**: Pins CPU/GPU performance priority to `HIGH_PRIORITY_CLASS`.
 - **On-Demand App Launching**: Deploys applications under high-performance priority when requested.
 
-### 🛡️ 4. Sentry Mode & Security Shield
-- **Perimeter Defense**: Instant 0.01s Windows Workstation lock (`LockWorkStation`).
-- **Multi-Channel Phone Alerts**: Dispatches automated alert messages directly to your phone via **Telegram (`@AKULJARVIS_BOT`) and WhatsApp**.
-- **Wi-Fi Network Scanner**: Scans local LAN/Wi-Fi for active dynamic IP leases and connected devices.
-
-### 👻 5. Ghost Protocol (Stealth & Privacy)
+### 👻 4. Ghost Protocol (Stealth & Privacy)
 - **1-Click Privacy**: Minimizes all active desktop windows (`Win + D`), mutes audio output, and wipes clipboard memory instantly.
 
-### 🛠️ 6. Stark Project Auto-Pilot
+### 🛠️ 5. Stark Project Auto-Pilot
 - **Automated Workspace Builder**: Creates structured project directories (`Python`, `DaVinci Video`, `Web`, `C++`), populates starter boilerplate files, and opens workspace in VS Code.
 
-### 📱 7. Telegram Remote Control & WhatsApp Chat Engine
+### 📱 6. Telegram Remote Control & WhatsApp Chat Engine
 - **2-Way Mobile Control**: Text commands or send photos to your Telegram Bot from your phone anytime.
 - **Telegram Face Memory**: Upload photos on Telegram to save and identify face profiles without laptop webcam load.
 - **WhatsApp Chat Vault**: Unlocks Locked Chats vault via passcode, reads unread messages, and sends automated AI replies.
 
-### 🎧 8. AI Voice DJ & DaVinci Resolve Video Editor
+### 🎧 7. AI Voice DJ & DaVinci Resolve Video Editor
 - **Spotify Voice DJ**: Controls playback, volume, and matches curated playlists to your mood (`war_mode`, `coding`, `chill`, `workout`, `focus`).
 - **DaVinci Resolve AI Editor**: Performs cuts, marker placements, page switches, beat-sync editing, and auto-color grading.
 
-### 🎭 9. 12-State Emotional Spectrum & Dynamic Response Matching
+### 🎭 8. 12-State Emotional Spectrum & Dynamic Response Matching
 - **12 Multi-Dimensional States**: Dynamically shifts across both constructive and critical emotional frequencies:
   - **Constructive / Operational**: `EMPATHETIC` (Warm Cyan), `TACTICAL` (Electric Cyan), `WITTY` (Emerald Gold), `MOTIVATIONAL` (Amber Orange), `CHALLENGING` (Violet/Devil's Advocate), `VIGILANT` (Crimson Defense).
   - **Critical / Negative Emotions**: `FRUSTRATED` (Deep Orange-Red), `SKEPTICAL` (Tarnished Gold), `SOLEMN` (Muted Indigo), `CONCERNED` (Urgent Amber), `INDIGNANT` (Electric Pink), `COLD` (Slate Grey).
@@ -60,13 +55,7 @@
 - **Holographic HUD Aura Resonance**: Real-time PyQt6 HUD halo glow, pulse rings, and telemetry badges dynamically interpolate colors to match active emotional resonance.
 - **Voice & Tool Control**: Adjust or query state anytime via `emotional_spectrum` tool (e.g. *"JARVIS, be skeptical of this plan"*, *"play devil's advocate"*, *"be more empathetic"*).
 
-### 📸 10. AI Security Footage & Multimodal Vision Commentary
-- **Multi-Source Capture**: Captures instant visual telemetry from the laptop webcam or active desktop workspace with graceful fallback to radar sweep sensors.
-- **Multimodal Gemini Vision Analysis**: Evaluates what he sees in real-time using Gemini Vision and delivers witty, serious, or fun observational comments via AI speech synthesis.
-- **Automated Mobile Dispatch**: Automatically logs snapshots to `memory/security_snapshots/` and broadcasts immediate photo alerts with visual commentary to your phone via **Telegram (`@AKULJARVIS_BOT`)**.
-- **Voice Triggering**: Simply command *"JARVIS, take security footage"*, *"Check the camera feed"*, or *"Run a perimeter sweep"*.
-
-### 🧬 11. Human Reactions & Dynamic Holographic HUD Gestures
+### 🧬 9. Human Reactions & Dynamic Holographic HUD Gestures
 - **Realistic Vocal Micro-Reactions**: Authentically simulates subtle human physiological reactions during conversation:
   - **Fake Cough & Throat Clearing** (*ahem*, *coughs softly*): Signals polite skepticism, breaks awkward silences, or dryly highlights a human blunder.
   - **Sneezing** (*achoo!* ...Excuse me, sir): Spontaneous or triggered reactions when dealing with dusty directories or abrupt inputs.
@@ -78,7 +67,8 @@
   - *Eyebrow Raise*: Asymmetric reticle rotation tilting the upper HUD quadrant by +14°.
   - *Yawn & Sigh*: Expansive deep-breathing halo pulse.
 
-### ⚖️ 12. Hardware Equilibrium & Overload Governor
+### ⚖️ 10. Hardware Equilibrium & Native Rust Exoskeleton (`v108.11.0`, 63 Subsystems)
+- **Compiled Multi-Core Rust Core (`jarvis_rust_core`)**: Powers cryptographic file integrity (`IntegritySeal`), prompt-injection & credential redaction, local Windows WinRT OCR, pure-Rust 36-dim MFCC Voice ID, Sovereign Pilot panic brake (Double-Esc / mouse wiggle), instant zero-LLM Win32 OS commands, volumetric orb shader, and the Rust Speech Coach voice diction engine.
 - **Full-Spectrum Output Balancing**: Continuously monitors and balances system load across **CPU, GPU, RAM, VRAM, and Network**.
 - **Anti-Overload Load Shedding**: If the system gets heavily loaded by gaming, DaVinci rendering, or heavy multitasking, JARVIS automatically adapts so he never freezes, drops audio, or starves user apps:
   - **Dynamic FPS Throttling**: Scales HUD rendering from 60 FPS $\to$ 45 FPS $\to$ 30 FPS $\to$ 15 FPS based on real-time load.

@@ -72,7 +72,8 @@ def _get_academic_pulse() -> str:
     """Fetches upcoming college assignments, attendance alerts, or study tasks."""
     notes = []
     try:
-        base_dir = Path(__file__).resolve().parent.parent
+        from core.app_paths import get_base_dir
+        base_dir = get_base_dir()
         college_file = base_dir / "memory" / "college_tracker.json"
         if college_file.exists():
             import json

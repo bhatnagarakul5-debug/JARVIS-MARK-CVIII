@@ -102,7 +102,9 @@ def reminder(
         json_msg     = json.dumps(safe_message)
         xml_msg      = xml_escape(safe_message)
 
-        python_exe = sys.executable
+        from core.app_paths import get_base_dir, get_python_executable
+
+        python_exe = get_python_executable()
         if python_exe.lower().endswith("python.exe"):
             pythonw = python_exe[:-10] + "pythonw.exe"
             if os.path.exists(pythonw):
@@ -111,9 +113,7 @@ def reminder(
         temp_dir      = os.environ.get("TEMP", "C:\\Temp")
         os.makedirs(temp_dir, exist_ok=True)
         notify_script = os.path.join(temp_dir, f"{task_name}.pyw")
-        project_root  = os.path.abspath(
-            os.path.join(os.path.dirname(__file__), "..")
-        )
+        project_root  = str(get_base_dir())
 
         script_code = f'''import sys, os, time, subprocess
 sys.path.insert(0, {json.dumps(project_root)})

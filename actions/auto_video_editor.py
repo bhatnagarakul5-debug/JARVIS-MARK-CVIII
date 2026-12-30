@@ -28,7 +28,9 @@ pyautogui.PAUSE = 0.06
 
 
 def _get_api_key() -> str:
-    config_path = Path(__file__).resolve().parent.parent / "config" / "api_keys.json"
+    from core.app_paths import get_base_dir
+
+    config_path = get_base_dir() / "config" / "api_keys.json"
     try:
         with open(config_path, "r", encoding="utf-8") as f:
             return json.load(f).get("gemini_api_key", "")

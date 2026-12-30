@@ -56,7 +56,7 @@ def sovereign_unit_converter(parameters: dict = None, player=None) -> str:
 def test_pillar_1_self_healer_security_guard():
     """Verifies SovereignSelfHealer refuses to auto-patch protected security modules."""
     res = SovereignSelfHealer.diagnose_and_heal(
-        module_stem="security_shield",
+        module_stem="remote_bridge",
         error_text="Simulated security exception",
     )
     assert res["healed"] is False

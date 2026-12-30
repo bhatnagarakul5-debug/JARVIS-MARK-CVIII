@@ -91,8 +91,8 @@ class OpenRouterClient:
             self._headers = {
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type":  "application/json",
-                "HTTP-Referer":  "https://github.com/mark-xxv",
-                "X-Title":       "J.A.R.V.I.S. Mark 108",
+                "HTTP-Referer":  "https://github.com/bhatnagarakul5-debug/JARVIS-MARK-CVIII",
+                "X-Title":       "J.A.R.V.I.S. MARK CVIII",
             }
 
     def _is_rate_limited(self, model: str) -> bool:
@@ -205,7 +205,7 @@ class OpenRouterClient:
         self,
         prompt: str,
         system: str = (
-            "You are a component of MARK XXV, an AI assistant inspired by JARVIS. "
+            "You are a component of J.A.R.V.I.S. MARK CVIII (Sovereign Core). "
             "Be concise, helpful, and precise."
         ),
         model: Optional[str] = None,
@@ -334,7 +334,7 @@ client = OpenRouterClient()
 
 if __name__ == "__main__":
     print("=" * 55)
-    print("  MARK XXV — OpenRouter Client Self-Test")
+    print("  J.A.R.V.I.S. MARK CVIII — OpenRouter Client Self-Test")
     print("=" * 55)
 
     print("\n[TEST 1] Basic chat...")

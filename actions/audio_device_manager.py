@@ -9,7 +9,9 @@ import time
 import sounddevice as sd
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 CONFIG_PATH = BASE_DIR / "config" / "jarvis_settings.json"
 
 

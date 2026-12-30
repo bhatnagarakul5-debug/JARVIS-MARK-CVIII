@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 from typing import Dict, Any
 
-CONFIG_FILE = Path(__file__).resolve().parent.parent.parent / "config" / "document_qa_config.json"
+from core.app_paths import get_base_dir
+
+CONFIG_FILE = get_base_dir() / "config" / "document_qa_config.json"
 
 DEFAULT_CONFIG: Dict[str, Any] = {
     "enabled": True,

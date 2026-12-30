@@ -684,12 +684,17 @@ def _update_epic_games(epic_path: Path, game_name: str = None) -> str:
 
 
 def _schedule_daily_update(hour: int = 3, minute: int = 0) -> str:
+    from core.app_paths import get_base_dir, get_python_executable
+
     task_name   = "JARVIS_GameUpdater"
-    script_path = Path(__file__).resolve()
+    script_path = get_base_dir() / "actions" / "game_updater.py"
+    if not script_path.exists():
+        script_path = Path(__file__).resolve()
+    python_exe  = get_python_executable()
     subprocess.run(["schtasks", "/Delete", "/TN", task_name, "/F"], capture_output=True)
     for extra in (["/RL", "HIGHEST", "/RU", "SYSTEM"], []):
         cmd    = ["schtasks", "/Create", "/TN", task_name,
-                  "/TR", f'"{sys.executable}" "{script_path}" --scheduled',
+                  "/TR", f'"{python_exe}" "{script_path}" --scheduled',
                   "/SC", "DAILY", "/ST", f"{hour:02d}:{minute:02d}", "/F", *extra]
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode == 0:

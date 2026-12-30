@@ -18,7 +18,9 @@ import send2trash
 import urllib.request
 import urllib.parse
 
-ACTIVE_DOC_STATE_FILE = Path(__file__).resolve().parent.parent / "config" / "last_active_document.json"
+from core.app_paths import get_base_dir
+
+ACTIVE_DOC_STATE_FILE = get_base_dir() / "config" / "last_active_document.json"
 
 GENERIC_DOC_NAMES = {
     "", "home", "all", "laptop", "pc", "document", "the document", "doc", "the doc",
@@ -266,7 +268,7 @@ def _is_path_allowed(target: Path, for_write_or_delete: bool = False) -> tuple[b
                 Path.home().resolve(),
                 _get_desktop().resolve(),
                 _get_downloads().resolve(),
-                Path(__file__).resolve().parent.parent,
+                get_base_dir(),
                 Path("C:/").resolve(),
                 Path("D:/").resolve() if Path("D:/").exists() else Path.home().resolve(),
             }

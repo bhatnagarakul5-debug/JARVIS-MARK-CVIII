@@ -7,7 +7,8 @@ from pathlib import Path
 import traceback
 
 def get_base_dir():
-    return Path(__file__).resolve().parent.parent
+    from core.app_paths import get_base_dir as _get_base_dir
+    return _get_base_dir()
 
 def get_credentials():
     config_path = get_base_dir() / 'config' / 'api_keys.json'

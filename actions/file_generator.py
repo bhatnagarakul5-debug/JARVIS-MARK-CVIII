@@ -50,7 +50,9 @@ from actions.file_controller import set_last_active_document, get_last_active_do
 
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 
 
 

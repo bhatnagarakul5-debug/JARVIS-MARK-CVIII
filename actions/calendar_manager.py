@@ -19,7 +19,8 @@ from pathlib import Path
 
 
 def get_base_dir() -> Path:
-    return Path(__file__).resolve().parent.parent
+    from core.app_paths import get_base_dir as _get_base_dir
+    return _get_base_dir()
 
 
 def get_calendar_file() -> Path:

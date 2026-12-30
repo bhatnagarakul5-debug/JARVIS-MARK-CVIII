@@ -5,6 +5,12 @@ from pathlib import Path
 from google import genai
 from google.genai import types
 
+from core.rust_bridge import (
+    build_fallback_plan,
+    parse_plan_json,
+    sanitize_plan_steps,
+)
+
 
 def get_base_dir() -> Path:
     if getattr(sys, "frozen", False):
@@ -148,13 +154,7 @@ def _get_api_key() -> str:
 
 
 def _sanitize_steps(steps: list, goal: str) -> list:
-    for step in steps:
-        tool = step.get("tool", "")
-        if tool in ("generated_code", "cmd_control"):
-            desc = step.get("description", goal)
-            step["tool"] = "web_search"
-            step["parameters"] = {"query": desc[:200]}
-    return steps
+    return sanitize_plan_steps(steps, goal)
 
 
 def create_plan(goal: str, context: str = "") -> dict:
@@ -170,15 +170,7 @@ def create_plan(goal: str, context: str = "") -> dict:
             contents=user_input,
             config=types.GenerateContentConfig(system_instruction=PLANNER_PROMPT),
         )
-        text = (response.text or "").strip()
-        text = re.sub(r"```(?:json)?", "", text).strip().rstrip("`").strip()
-
-        plan = json.loads(text)
-
-        if "steps" not in plan or not isinstance(plan["steps"], list):
-            raise ValueError("Invalid plan structure")
-
-        plan["steps"] = _sanitize_steps(plan["steps"], goal)
+        plan = parse_plan_json(response.text or "", goal, require_steps_list=True)
 
         print(f"[Planner] ✅ Plan: {len(plan['steps'])} steps")
         for s in plan["steps"]:
@@ -193,18 +185,7 @@ def create_plan(goal: str, context: str = "") -> dict:
 
 def _fallback_plan(goal: str) -> dict:
     print("[Planner] 🔄 Fallback plan")
-    return {
-        "goal": goal,
-        "steps": [
-            {
-                "step": 1,
-                "tool": "web_search",
-                "description": f"Search for: {goal}",
-                "parameters": {"query": goal},
-                "critical": True,
-            }
-        ],
-    }
+    return build_fallback_plan(goal)
 
 
 def replan(goal: str, completed_steps: list, failed_step: dict, error: str) -> dict:
@@ -230,10 +211,8 @@ Create a REVISED plan for the remaining work only. Do not repeat completed steps
             contents=prompt,
             config=types.GenerateContentConfig(system_instruction=PLANNER_PROMPT),
         )
-        text = (response.text or "").strip()
-        text = re.sub(r"```(?:json)?", "", text).strip().rstrip("`").strip()
-        plan = json.loads(text)
-        plan["steps"] = _sanitize_steps(plan.get("steps", []), goal)
+        plan = parse_plan_json(response.text or "", goal, require_steps_list=False)
+        plan.setdefault("steps", [])
         print(f"[Planner] 🔄 Revised plan: {len(plan['steps'])} steps")
         return plan
     except Exception as e:

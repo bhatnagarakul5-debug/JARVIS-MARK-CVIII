@@ -1,5 +1,5 @@
 """
-Windowless Desktop Launcher for J.A.R.V.I.S. Mark LVIII.
+Windowless Desktop Launcher for J.A.R.V.I.S. MARK CVIII (Mark 108 Sovereign Core).
 Double-clicking this .pyw file launches JARVIS directly via pythonw.exe without ever opening cmd.exe.
 """
 import os

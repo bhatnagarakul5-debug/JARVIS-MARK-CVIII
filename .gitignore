@@ -1,5 +1,5 @@
 # =====================================================================
-# J.A.R.V.I.S. Mark 108 (CVIII) — Security & Privacy Shield (.gitignore)
+# J.A.R.V.I.S. MARK CVIII (Mark 108 Sovereign Core) — Security & Privacy Shield (.gitignore)
 # Creator: Akul Bhatnagar (India, ESTD 2025)
 # ABSOLUTE PRIVACY GUARANTEE: BLOCKS ALL KEYS, MEMORIES, PASSWORDS & PHOTOS
 # =====================================================================
@@ -9,6 +9,7 @@ config/api_keys.json
 config/jarvis_settings.json
 config/power_optimization.json
 config/voice_profile.npy
+config/owner_voiceprint.json
 config/saved_tabs.json
 config/last_active_document.json
 .env
@@ -27,6 +28,8 @@ memory/security_events.log
 memory/security_ledger.jsonl
 memory/document_qa_logs/
 memory/sovereign_state.json
+memory/smoke_test_result.json
+memory/owner_voiceprint.json
 downloads/
 chroma_db/
 

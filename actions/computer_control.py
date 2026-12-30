@@ -384,6 +384,52 @@ def computer_control(
     print(f"[ComputerControl] > {action}  {params}")
 
     try:
+        from core.rust_bridge import (
+            is_sensitive_ui_target,
+            pilot_arm_panic_brake,
+            pilot_check_panic_brake,
+            pilot_disarm_panic_brake,
+            pilot_update_expected_cursor,
+        )
+
+        if action == "arm_panic_brake":
+            cx, cy = pilot_arm_panic_brake(
+                mouse_threshold_px=int(params.get("mouse_threshold_px", 120)),
+                double_esc_window_ms=int(params.get("double_esc_window_ms", 750)),
+            )
+            return f"Rust Panic Brake armed at cursor ({cx}, {cy}). Press Esc twice or move mouse to abort."
+
+        if action == "disarm_panic_brake":
+            pilot_disarm_panic_brake()
+            return "Rust Panic Brake disarmed."
+
+        if action == "check_panic_brake":
+            tripped, reason = pilot_check_panic_brake()
+            return f"PANIC_TRIPPED:{reason}" if tripped else "PANIC_CLEAR"
+
+        # Check Win32 Rust Double-Esc / Mouse-Wiggle Panic Brake before physical automation
+        if action in (
+            "type", "smart_type", "click", "left_click", "double_click",
+            "right_click", "move", "drag", "hotkey", "press", "scroll",
+            "paste", "screen_click",
+        ):
+            tripped, reason = pilot_check_panic_brake()
+            if tripped:
+                pilot_disarm_panic_brake()
+                return f"PILOT ABORTED: Rust emergency panic brake triggered ({reason}). Hands off mouse/keyboard."
+
+        # Password-manager / banking window guard before typing or pasting
+        if action in ("type", "smart_type", "paste"):
+            active_win = ""
+            try:
+                import pygetwindow as gw
+                w = gw.getActiveWindow()
+                active_win = w.title if w and w.title else ""
+            except Exception:
+                pass
+            sens, reason = is_sensitive_ui_target(params.get("field", ""), active_win)
+            if sens:
+                return f"SECURITY BLOCK: {reason} (active window: '{active_win}'). Refusing to type."
 
         if action == "type":
             return _type(params.get("text", ""))
@@ -395,21 +441,31 @@ def computer_control(
             )
 
         if action in ("click", "left_click"):
+            if params.get("x") is not None and params.get("y") is not None:
+                pilot_update_expected_cursor(int(params["x"]), int(params["y"]))
             return _click(params.get("x"), params.get("y"), "left", 1)
 
         if action == "double_click":
+            if params.get("x") is not None and params.get("y") is not None:
+                pilot_update_expected_cursor(int(params["x"]), int(params["y"]))
             return _click(params.get("x"), params.get("y"), "left", 2)
 
         if action == "right_click":
+            if params.get("x") is not None and params.get("y") is not None:
+                pilot_update_expected_cursor(int(params["x"]), int(params["y"]))
             return _click(params.get("x"), params.get("y"), "right", 1)
 
         if action == "move":
-            return _move(int(params.get("x", 0)), int(params.get("y", 0)))
+            tx, ty = int(params.get("x", 0)), int(params.get("y", 0))
+            pilot_update_expected_cursor(tx, ty)
+            return _move(tx, ty)
 
         if action == "drag":
+            tx2, ty2 = int(params.get("x2", 0)), int(params.get("y2", 0))
+            pilot_update_expected_cursor(tx2, ty2)
             return _drag(
                 int(params.get("x1", 0)), int(params.get("y1", 0)),
-                int(params.get("x2", 0)), int(params.get("y2", 0)),
+                tx2, ty2,
             )
 
         if action == "hotkey":

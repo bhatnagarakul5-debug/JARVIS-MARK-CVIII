@@ -5,7 +5,7 @@ Provides full remote command center functionality over Telegram:
 - File Download (/get <filepath>) & Document Analysis
 - Voice Note Processing (transcribes voice messages & executes commands)
 - Remote App Launcher (/launch <app>) & Process Killer (/kill <proc>)
-- System Telemetry (/status), Sentry Lock (/lock /sentry)
+- System Telemetry (/status), Workstation Lock (/lock)
 - Audit Logging to memory/telegram_audit.log
 """
 
@@ -32,7 +32,9 @@ from core.server_security import (
     get_destructive_action_guard
 )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 FACES_DIR = BASE_DIR / "config" / "known_faces"
 AUDIT_LOG_PATH = BASE_DIR / "memory" / "telegram_audit.log"
@@ -560,10 +562,10 @@ class TelegramRemoteBridge:
             )
             self._send_reply(chat_id, msg_status)
 
-        # 🔒 Lock / Sentry
-        elif cmd_low in ("/lock", "lock", "/sentry", "sentry"):
-            from actions.security_shield import trigger_intruder_lock
-            res = trigger_intruder_lock(intruder_name="Remote Telegram Request", player=self.player)
+        # 🔒 Workstation Lock (Native Rust Win32)
+        elif cmd_low in ("/lock", "lock"):
+            from core.rust_bridge import execute_offline_command
+            res = execute_offline_command("lock workstation")
             self._send_reply(chat_id, f"🔒 {res}")
 
         # 🚀 Launch App (/launch <app>)
@@ -713,12 +715,6 @@ class TelegramRemoteBridge:
             res = spotify_control({"action": "next"}, player=self.player)
             self._send_reply(chat_id, f"⏭ {res}")
 
-        # 🌐 Network Inspector (/net)
-        elif cmd_low in ("/net", "net", "wifi"):
-            from actions.security_shield import scan_local_network
-            res = scan_local_network(player=self.player)
-            self._send_reply(chat_id, f"🌐 Network Telemetry:\n\n{res}")
-
         # 🗓️ Agenda Sync (/agenda, /calendar)
         elif cmd_low in ("/agenda", "agenda", "/calendar", "calendar"):
             from actions.calendar_manager import calendar_manager
@@ -737,24 +733,14 @@ class TelegramRemoteBridge:
                 vid_bytes = self._record_video_clip(duration_sec=sec_val)
                 if vid_bytes:
                     url_v = f"https://api.telegram.org/bot{self.bot_token}/sendVideo"
-                    files_v = {"video": ("patrol.mp4", vid_bytes, "video/mp4")}
-                    data_v = {"chat_id": chat_id, "caption": f"🎥 {sec_val}-Second Laptop Security Patrol Video"}
+                    files_v = {"video": ("clip.mp4", vid_bytes, "video/mp4")}
+                    data_v = {"chat_id": chat_id, "caption": f"🎥 {sec_val}-Second Laptop Video Clip"}
                     requests.post(url_v, data=data_v, files=files_v, timeout=15)
                     _audit_log(f"Sent {sec_val}s video clip to Telegram.")
                 else:
                     self._send_reply(chat_id, "Could not capture video clip — webcam busy.")
             except Exception as e:
                 self._send_reply(chat_id, f"Video recording error: {e}")
-
-        # 📢 Remote Loud Speaker Warning (/warn <details>)
-        elif cmd_low.startswith("/warn ") or cmd_low.startswith("warn "):
-            warn_details = cmd.split(" ", 1)[1].strip()
-            full_warning = f"ATTENTION! INTRUDER IDENTIFIED! WARNING: {warn_details} STEP AWAY FROM AKUL BHATNAGAR'S WORKSTATION IMMEDIATELY!"
-            
-            from actions.security_shield import speak_loud_warning
-            res = speak_loud_warning(full_warning)
-            self._send_reply(chat_id, f"📢 {res}")
-            _audit_log(f"Spoke loud warning on laptop speakers: '{full_warning}'")
 
         # ❓ Start & Help
         elif cmd_low in ("/start", "start", "/help", "help"):
@@ -764,14 +750,13 @@ class TelegramRemoteBridge:
                 "📸 /snap — Capture live desktop screenshot\n"
                 "📷 /cam — Take webcam snapshot\n"
                 "🎥 /video <sec> — Record video clip\n"
-                "📢 /warn <details> — Speak loud intruder warning on laptop\n"
                 "📁 /get <filepath> — Download file from laptop\n"
                 "📄 /read <filepath> — Read & summarize document\n"
                 "📝 /clip [text] — Read or set laptop clipboard\n"
                 "🔊 /vol <0-100> | /mute | /unmute — Volume control\n"
                 "🎵 /play <song> | /pause | /next — Spotify music\n"
-                "📊 /status | 🌐 /net | 🗓️ /agenda — System telemetry\n"
-                "🔒 /lock | /sentry | 😴 /sleep | 💤 /hibernate — Power & Sentry\n"
+                "📊 /status | 🗓️ /agenda — System telemetry\n"
+                "🔒 /lock | 😴 /sleep | 💤 /hibernate — Power control\n"
                 "🚀 /launch <app> | 🛑 /kill <proc> — App controller\n"
                 "🎙️ Voice Notes — Send any voice note to run commands!"
             )

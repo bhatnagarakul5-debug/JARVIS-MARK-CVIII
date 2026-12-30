@@ -1,9 +1,6 @@
 """
-core/humanizer.py — Built-in AI-Detector Scanner & Multi-Pass Humanizer Engine for JARVIS Mark 108
-Accelerated via `jarvis_rust_core` Native Rust Exoskeleton.
-Ensures all generated documents, essays, reports, research papers, and presentations
-achieve high burstiness, natural human perplexity, and zero LLM watermark vocabulary
-so they pass GPTZero, Turnitin, Originality.ai, ZeroGPT, and Copyleaks checks.
+core/humanizer.py — Thin shim delegating AI-detector scoring, watermark scrubbing,
+and structured slide/document humanization to `jarvis_rust_core`.
 """
 
 from __future__ import annotations
@@ -13,23 +10,18 @@ from typing import Any, Dict, List, Tuple
 from core.ai_client import generate_text_with_retry
 from core.rust_bridge import (
     detect_ai_patterns as _detect_ai_rust,
+    format_humanizer_tool_report,
+    humanize_document_sections_deterministic,
+    humanize_slides_spec_rust,
     scrub_ai_watermarks as _scrub_rust,
 )
 
 
 def detect_ai_patterns(text: str) -> Dict[str, Any]:
-    """
-    Delegates quantitative AI-detection heuristics (sentence burstiness CV,
-    30-phrase LLM watermark density, lexical diversity TTR, em-dash uniformity)
-    directly to `jarvis_rust_core`.
-    """
     return _detect_ai_rust(text or "")
 
 
 def scrub_ai_watermarks(text: str) -> str:
-    """
-    Delegates deterministic 75-rule LLM watermark scrubbing directly to `jarvis_rust_core`.
-    """
     if not text or not isinstance(text, str):
         return text or ""
     return _scrub_rust(text)
@@ -41,13 +33,6 @@ def humanize_text(
     tone: str = "natural_academic",
     player=None,
 ) -> Tuple[str, Dict[str, Any]]:
-    """
-    Multi-pass Humanizer & Anti-AI-Detector Rewriter:
-    1. Runs deterministic watermark scrubber in Rust.
-    2. If use_llm=True and text has >= 28 words, uses Gemini with high-burstiness instructions
-       to vary sentence lengths and natural human transitions.
-    3. Re-scrubs and scores with detect_ai_patterns() in Rust to guarantee >= 92% Human Score.
-    """
     if not text or not text.strip():
         return "", detect_ai_patterns("")
 
@@ -92,19 +77,17 @@ def humanize_text(
 def humanize_document_sections(
     sections: List[Dict[str, Any]], use_llm: bool = False
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """
-    Humanizes all sections of a Word/PDF document (headings, body content, bullets, callouts)
-    and returns the humanized sections + aggregate AI-Detector report.
-    """
+    if not use_llm:
+        return humanize_document_sections_deterministic(sections)
+
     all_text_parts = []
     cleaned_sections = []
-
     for sec in sections or []:
         new_sec = dict(sec)
         if new_sec.get("heading"):
             new_sec["heading"] = scrub_ai_watermarks(str(new_sec["heading"]))
         if new_sec.get("content"):
-            h_content, _ = humanize_text(str(new_sec["content"]), use_llm=use_llm)
+            h_content, _ = humanize_text(str(new_sec["content"]), use_llm=True)
             new_sec["content"] = h_content
             all_text_parts.append(h_content)
         if new_sec.get("callout"):
@@ -117,66 +100,16 @@ def humanize_document_sections(
             all_text_parts.extend(new_bullets)
         cleaned_sections.append(new_sec)
 
-    combined = "\n".join(all_text_parts)
-    report = detect_ai_patterns(combined)
-    return cleaned_sections, report
+    return cleaned_sections, detect_ai_patterns("\n".join(all_text_parts))
 
 
 def humanize_slides_spec(
-    slides: List[Dict[str, Any]]
+    slides: List[Dict[str, Any]],
 ) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
-    """
-    Scrubs all AI watermark vocabulary from presentation slides (titles, subtitles, bullets, cards, speaker notes)
-    and returns the cleaned slides + AI-Detector score report.
-    """
-    all_text_parts = []
-    cleaned_slides = []
-
-    for sl in slides or []:
-        ns = dict(sl)
-        for key in ("title", "subtitle", "kicker", "quote", "takeaway", "speaker_notes", "notes"):
-            if ns.get(key) and isinstance(ns[key], str):
-                ns[key] = scrub_ai_watermarks(ns[key])
-                all_text_parts.append(ns[key])
-        for list_key in ("bullets", "left_bullets", "right_bullets", "steps", "action_steps", "items"):
-            if ns.get(list_key) and isinstance(ns[list_key], list):
-                new_list = []
-                for item in ns[list_key]:
-                    if isinstance(item, str):
-                        c_it = scrub_ai_watermarks(item)
-                        new_list.append(c_it)
-                        all_text_parts.append(c_it)
-                    elif isinstance(item, dict):
-                        c_dict = {
-                            k: (scrub_ai_watermarks(v) if isinstance(v, str) else v)
-                            for k, v in item.items()
-                        }
-                        new_list.append(c_dict)
-                    else:
-                        new_list.append(item)
-                ns[list_key] = new_list
-        if ns.get("cards") and isinstance(ns["cards"], list):
-            new_cards = []
-            for card in ns["cards"]:
-                if isinstance(card, dict):
-                    c_card = {
-                        k: (scrub_ai_watermarks(v) if isinstance(v, str) else v)
-                        for k, v in card.items()
-                    }
-                    new_cards.append(c_card)
-                else:
-                    new_cards.append(card)
-            ns["cards"] = new_cards
-        cleaned_slides.append(ns)
-
-    report = detect_ai_patterns("\n".join(all_text_parts))
-    return cleaned_slides, report
+    return humanize_slides_spec_rust(slides)
 
 
 def humanizer_tool(parameters: dict, player=None) -> str:
-    """
-    Action handler for JARVIS Human Detector & AI-Bypass Humanizer.
-    """
     params = parameters or {}
     action = (params.get("action") or "humanize").lower().strip()
     raw_text = (params.get("text") or params.get("content") or "").strip()
@@ -199,14 +132,7 @@ def humanizer_tool(parameters: dict, player=None) -> str:
         rep = detect_ai_patterns(raw_text)
         if player and hasattr(player, "write_log"):
             player.write_log(f"HUMAN DETECTOR // SCORE: {rep['human_score']}% HUMAN ({rep['verdict']})")
-        flagged_str = ", ".join(rep["flagged_phrases"]) if rep["flagged_phrases"] else "None (0 AI watermark words)"
-        return (
-            f"=== J.A.R.V.I.S. HUMAN & AI-DETECTOR SCAN ===\n"
-            f"• Human Authenticity Score: {rep['human_score']}% (AI Probability: {rep['ai_probability']}%)\n"
-            f"• Sentence Burstiness (CV): {rep['burstiness_cv']}\n"
-            f"• Flagged AI Watermarks: {flagged_str}\n"
-            f"• Verdict: {rep['verdict']}"
-        )
+        return format_humanizer_tool_report("detect", rep)
 
     before_rep = detect_ai_patterns(raw_text)
     rewritten, after_rep = humanize_text(raw_text, use_llm=True, tone=tone, player=player)
@@ -216,9 +142,6 @@ def humanizer_tool(parameters: dict, player=None) -> str:
             f"HUMANIZER // {before_rep['human_score']}% -> {after_rep['human_score']}% HUMAN ({after_rep['verdict']})"
         )
 
-    return (
-        f"=== J.A.R.V.I.S. AI-BYPASS HUMANIZER COMPLETE ===\n"
-        f"• Human Score: {before_rep['human_score']}% → {after_rep['human_score']}% ({after_rep['verdict']})\n"
-        f"• Burstiness (CV): {after_rep['burstiness_cv']} | AI Watermarks Remaining: {len(after_rep['flagged_phrases'])}\n\n"
-        f"HUMANIZED TEXT:\n{rewritten}"
+    return format_humanizer_tool_report(
+        "humanize", after_rep, before_human_score=before_rep["human_score"], rewritten=rewritten
     )

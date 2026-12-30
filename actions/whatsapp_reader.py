@@ -15,7 +15,9 @@ from google import genai
 pyautogui.FAILSAFE = True
 pyautogui.PAUSE = 0.05
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 
 

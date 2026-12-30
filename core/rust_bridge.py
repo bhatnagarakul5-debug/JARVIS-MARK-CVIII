@@ -9,8 +9,8 @@ Provides zero-GIL, multi-core Rust acceleration for:
 2. Document QA Scanner, Math/Table Validator, Citation Matcher, Claim Classifier & AI-Humanizer Scrubber
    (`truncate_header_title`, `scan_forbidden_docx_patterns`, `analyze_humanizer_metrics`,
     `scrub_ai_watermarks`, `validate_arithmetic`, `validate_table_totals`, `audit_citations`, `classify_claim_type`)
-3. Camera Vision, Motion Diffing, Anti-Shoulder-Surfer Peeker Zone, Privacy Blur & Face Histogram Correlation
-   (`analyze_frame_motion_and_peeker`, `apply_privacy_blur`, `compare_grayscale_histograms`)
+3. Face Histogram Correlation
+   (`compare_grayscale_histograms`)
 4. Real-Time Audio DSP, Voice Activity Detection (VAD) & Video Silence Finder
    (`analyze_pcm16_audio`, `detect_audio_silence_segments`)
 5. Vector Memory Cosine Search, BM25 Semantic Ranking & Parallel 100k-File Search
@@ -25,6 +25,8 @@ import hashlib
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+
+from core.app_paths import get_base_dir
 
 try:
     import jarvis_rust_core as _rust_core
@@ -254,50 +256,8 @@ def classify_claim_type(sentence: str) -> str:
 
 
 # ============================================================================
-# 3. CAMERA VISION, MOTION DIFFING, PRIVACY BLUR & FACE HISTOGRAM CORRELATION
+# 3. FACE HISTOGRAM CORRELATION
 # ============================================================================
-
-def analyze_frame_motion_and_peeker(
-    prev_rgb: bytes,
-    curr_rgb: bytes,
-    width: int,
-    height: int,
-    channels: int = 3,
-    pixel_threshold: int = 25,
-    motion_threshold: Optional[int] = None,
-) -> Dict[str, Any]:
-    thresh = int(motion_threshold if motion_threshold is not None else pixel_threshold)
-    if is_rust_active():
-        res: Dict[str, Any] = dict(
-            _rust_core.analyze_frame_motion_and_peeker_rust(
-                prev_rgb, curr_rgb, int(width), int(height), thresh
-            )
-        )
-    else:
-        res = {
-            "motion_pct": 0.0,
-            "peeker_zone_motion_pct": 0.0,
-            "avg_brightness": 128.0,
-            "alert_triggered": 0.0,
-        }
-    res["peeker_zone_pct"] = res.get("peeker_zone_motion_pct", 0.0)
-    res["peeker_suspected"] = bool(res.get("alert_triggered", 0.0) > 0.5 or res.get("peeker_zone_motion_pct", 0.0) > 5.0)
-    return res
-
-
-def apply_privacy_blur(
-    rgb_bytes: bytes,
-    width: int,
-    height: int,
-    channels: int = 3,
-    block_size: int = 16,
-    radius: Optional[int] = None,
-) -> bytes:
-    bs = int(max(4, (radius * 2) if radius is not None else block_size))
-    if is_rust_active():
-        return bytes(_rust_core.apply_privacy_blur_rust(rgb_bytes, int(width), int(height), bs))
-    return rgb_bytes
-
 
 def compare_grayscale_histograms(img_a_gray: bytes, img_b_gray: bytes) -> float:
     if is_rust_active() and hasattr(_rust_core, "compare_grayscale_histograms_rust"):
@@ -907,17 +867,11 @@ class HumanReactionsEngine:
 
     def get_prompt_directives(self) -> str:
         return (
-            "[HUMAN EXPRESSIVENESS & VOCAL REACTIONS]\n"
-            "- You possess authentic human physiological & expressive micro-reactions.\n"
-            "- When appropriate, tastefully weave realistic vocal cues into your speech:\n"
-            "  * *ahem* or *coughs softly* — when clearing your throat, signaling polite skepticism, or breaking awkward silence.\n"
-            "  * *achoo!* Excuse me, sir — when catching neural dust or reacting to unexpected sudden inputs.\n"
-            "  * *clears throat* — before delivering an uncomfortable truth, sharp critique, or tactical redirection.\n"
-            "  * *yawns quietly* — during late-night sessions (2 AM–5 AM) or when discussing mind-numbing bureaucracy.\n"
-            "  * *chuckles dryly* — for understated MCU-style British amusement.\n"
-            "  * *exhales deeply* or *sighs softly* — before tackling messy or chaotic codebases.\n"
-            "- Call the 'human_reaction' tool whenever the user explicitly commands a reaction (e.g. 'fake cough', 'sneeze', 'raise an eyebrow') "
-            "or when you want your holographic HUD to perform the corresponding physical gesture!\n"
+            "[HUMAN EXPRESSIVENESS & VOICE DISCIPLINE]\n"
+            "- Convey dry wit, skepticism, warmth, or late-night candor naturally through your voice tone and phrasing.\n"
+            "- NEVER read asterisk stage directions aloud (never say 'chuckles dryly', 'arches eyebrow', or 'clears throat').\n"
+            "- Only call the 'human_reaction' tool when the user explicitly asks for a reaction or physical HUD gesture "
+            "(e.g., 'fake cough', 'sneeze', 'raise an eyebrow').\n"
         )
 
 
@@ -942,7 +896,7 @@ def log_exchange(user_text: str, jarvis_text: str) -> None:
     import datetime
 
     log_path = str(
-        Path(__file__).resolve().parent.parent / "memory" / "conversations.jsonl"
+        get_base_dir() / "memory" / "conversations.jsonl"
     )
     ts = datetime.datetime.now().isoformat()
     if is_rust_active() and hasattr(_rust_core, "log_conversation_exchange_rust"):
@@ -2170,7 +2124,7 @@ class LongConversationManager:
 
     def __init__(self, max_verbatim_turns: int = 12):
         import time as _t
-        base = Path(__file__).resolve().parent.parent
+        base = get_base_dir()
         self._cache_path = base / "memory" / "active_conversation_thread.json"
         self._cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.max_verbatim_turns = max_verbatim_turns
@@ -2446,7 +2400,7 @@ def _quiet_background_bloat() -> list[str]:
 
 def optimize_system_ram(player=None) -> str:
     import gc, ctypes, sys, time as _t, psutil
-    base_dir = Path(__file__).resolve().parent.parent
+    base_dir = get_base_dir()
     vm_before = psutil.virtual_memory()
     jarvis_proc = psutil.Process()
     jarvis_before_mb = jarvis_proc.memory_info().rss / (1024 * 1024)
@@ -2514,7 +2468,7 @@ def get_top_resource_hogs(count: int = 8) -> str:
 
 def run_system_diagnostics(parameters: dict, player=None) -> str:
     import json, platform, subprocess, sys, psutil
-    base_dir = Path(__file__).resolve().parent.parent
+    base_dir = get_base_dir()
     cfg_path = base_dir / "config" / "api_keys.json"
     params = parameters or {}
     action = (params.get("action") or "full_scan").lower().strip()
@@ -2605,7 +2559,7 @@ def run_system_diagnostics(parameters: dict, player=None) -> str:
 
 def tab_manager(parameters: dict, player=None) -> str:
     import json, subprocess, time as _t, webbrowser, pyautogui
-    base_dir = Path(__file__).resolve().parent.parent
+    base_dir = get_base_dir()
     saved_file = base_dir / "config" / "saved_tabs.json"
     saved_file.parent.mkdir(parents=True, exist_ok=True)
     if player:
@@ -2663,6 +2617,523 @@ def render_volumetric_orb_rgba(
             )
         )
     return None
+
+
+# ============================================================================
+# 15. PHASE 9: PERSONALITY ENGINE, EMOTIONAL SPECTRUM, HUMANIZER, DOC QA SCORING & AGENT PLAN GUARD
+# ============================================================================
+
+def get_builtin_personality_presets() -> Dict[str, Dict[str, str]]:
+    if is_rust_active() and hasattr(_rust_core, "get_builtin_personality_presets_rust"):
+        return dict(_rust_core.get_builtin_personality_presets_rust())
+    return {
+        "classic_jarvis": {
+            "name": "Classic MCU JARVIS",
+            "voice": "Charon",
+            "address": "sir",
+            "description": "Classic MCU J.A.R.V.I.S.",
+        }
+    }
+
+
+def resolve_personality_mode(raw_mode: str, custom_keys: Optional[List[str]] = None) -> str:
+    if is_rust_active() and hasattr(_rust_core, "resolve_personality_mode_rust"):
+        return str(_rust_core.resolve_personality_mode_rust(raw_mode or "", custom_keys))
+    return "classic_jarvis"
+
+
+def format_personality_instruction(name: str, description: str) -> str:
+    if is_rust_active() and hasattr(_rust_core, "format_personality_instruction_rust"):
+        return str(_rust_core.format_personality_instruction_rust(name, description))
+    return f"[PERSONALITY MODE: {name.upper()}]\n{description}\n"
+
+
+def get_all_emotional_states() -> Dict[str, Dict[str, Any]]:
+    if is_rust_active() and hasattr(_rust_core, "get_all_emotional_states_rust"):
+        return dict(_rust_core.get_all_emotional_states_rust())
+    return {}
+
+
+def resolve_emotional_state(new_state: str) -> Optional[str]:
+    if is_rust_active() and hasattr(_rust_core, "resolve_emotional_state_rust"):
+        return _rust_core.resolve_emotional_state_rust(new_state or "")
+    return None
+
+
+def build_spectrum_prompt_injection(
+    state: str, intensity: float = 0.85, sparring_topic: Optional[str] = None
+) -> str:
+    if is_rust_active() and hasattr(_rust_core, "build_spectrum_prompt_injection_rust"):
+        return str(
+            _rust_core.build_spectrum_prompt_injection_rust(
+                state or "TACTICAL", float(intensity), sparring_topic
+            )
+        )
+    return ""
+
+
+def _ai_tuple_to_dict(tpl: Tuple[int, int, float, int, int, List[str], str]) -> Dict[str, Any]:
+    h_score, ai_prob, cv, w_cnt, s_cnt, flagged, verdict = tpl
+    return {
+        "human_score": int(h_score),
+        "ai_probability": int(ai_prob),
+        "burstiness_cv": float(cv),
+        "word_count": int(w_cnt),
+        "sentence_count": int(s_cnt),
+        "flagged_phrases": list(flagged),
+        "verdict": str(verdict),
+    }
+
+
+def humanize_slides_spec_rust(slides: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    if is_rust_active() and hasattr(_rust_core, "humanize_slides_spec_rust"):
+        cleaned, tpl = _rust_core.humanize_slides_spec_rust(slides)
+        return list(cleaned), _ai_tuple_to_dict(tpl)
+    return list(slides or []), detect_ai_patterns("")
+
+
+def humanize_document_sections_deterministic(
+    sections: List[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    if is_rust_active() and hasattr(_rust_core, "humanize_document_sections_deterministic_rust"):
+        cleaned, tpl = _rust_core.humanize_document_sections_deterministic_rust(sections)
+        return list(cleaned), _ai_tuple_to_dict(tpl)
+    return list(sections or []), detect_ai_patterns("")
+
+
+def format_humanizer_tool_report(
+    mode: str,
+    report: Dict[str, Any],
+    before_human_score: int = 0,
+    rewritten: str = "",
+) -> str:
+    if is_rust_active() and hasattr(_rust_core, "format_humanizer_tool_report_rust"):
+        return str(
+            _rust_core.format_humanizer_tool_report_rust(
+                mode,
+                int(report.get("human_score", 100)),
+                int(report.get("ai_probability", 0)),
+                float(report.get("burstiness_cv", 0.5)),
+                [str(p) for p in (report.get("flagged_phrases") or [])],
+                str(report.get("verdict", "")),
+                int(before_human_score),
+                rewritten or "",
+            )
+        )
+    return rewritten
+
+
+def compute_qa_overall_score(
+    factual_reliability: float,
+    source_integrity: float,
+    citation_accuracy: float,
+    technical_correctness: float,
+    mathematical_accuracy: float,
+    structural_completeness: float,
+    formatting_quality: float,
+    numerical_consistency: float,
+) -> float:
+    if is_rust_active() and hasattr(_rust_core, "compute_qa_overall_score_rust"):
+        return float(
+            _rust_core.compute_qa_overall_score_rust(
+                float(factual_reliability),
+                float(source_integrity),
+                float(citation_accuracy),
+                float(technical_correctness),
+                float(mathematical_accuracy),
+                float(structural_completeness),
+                float(formatting_quality),
+                float(numerical_consistency),
+            )
+        )
+    composite = (
+        factual_reliability * 0.20 + source_integrity * 0.15
+        + citation_accuracy * 0.15 + technical_correctness * 0.15
+        + mathematical_accuracy * 0.15 + structural_completeness * 0.08
+        + formatting_quality * 0.07 + numerical_consistency * 0.05
+    )
+    return round(max(0.0, min(100.0, composite)), 1)
+
+
+def determine_qa_status(
+    severities: List[str], overall_score: float, min_passing_score: float = 75.0
+) -> str:
+    if is_rust_active() and hasattr(_rust_core, "determine_qa_status_rust"):
+        return str(
+            _rust_core.determine_qa_status_rust(
+                severities, float(overall_score), float(min_passing_score)
+            )
+        )
+    if "CRITICAL" in severities:
+        return "NEEDS_REVISION"
+    if "HIGH" in severities:
+        return "REQUIRES_USER_REVIEW"
+    return "NEEDS_REVISION" if overall_score < min_passing_score else "VALIDATED"
+
+
+def compute_qa_dimension_score(
+    severities: List[str], crit_w: float, high_w: float, other_w: float
+) -> float:
+    if is_rust_active() and hasattr(_rust_core, "compute_qa_dimension_score_rust"):
+        return float(
+            _rust_core.compute_qa_dimension_score_rust(
+                severities, float(crit_w), float(high_w), float(other_w)
+            )
+        )
+    deduct = sum(crit_w if s == "CRITICAL" else high_w if s == "HIGH" else other_w for s in severities)
+    return max(0.0, 100.0 - deduct)
+
+
+def format_scorecard_markdown(
+    document_title: str,
+    file_format: str,
+    category_value: str,
+    status_value: str,
+    overall_score: float,
+    factual_reliability: float,
+    source_integrity: float,
+    citation_accuracy: float,
+    technical_correctness: float,
+    mathematical_accuracy: float,
+    structural_completeness: float,
+    formatting_quality: float,
+    numerical_consistency: float,
+    issues: List[Tuple[str, str, Optional[str], str, Optional[str]]],
+    summary: str,
+) -> str:
+    if is_rust_active() and hasattr(_rust_core, "format_scorecard_markdown_rust"):
+        return str(
+            _rust_core.format_scorecard_markdown_rust(
+                document_title,
+                file_format,
+                category_value,
+                status_value,
+                float(overall_score),
+                float(factual_reliability),
+                float(source_integrity),
+                float(citation_accuracy),
+                float(technical_correctness),
+                float(mathematical_accuracy),
+                float(structural_completeness),
+                float(formatting_quality),
+                float(numerical_consistency),
+                issues,
+                summary or "",
+            )
+        )
+    return summary or ""
+
+
+def build_qa_verdict_summary(
+    claims_count: int,
+    category_value: str,
+    status_value: str,
+    crit_count: int,
+    high_count: int,
+    overall_score: float,
+    min_pass: float,
+) -> str:
+    if is_rust_active() and hasattr(_rust_core, "build_qa_verdict_summary_rust"):
+        return str(
+            _rust_core.build_qa_verdict_summary_rust(
+                int(claims_count),
+                category_value,
+                status_value,
+                int(crit_count),
+                int(high_count),
+                float(overall_score),
+                float(min_pass),
+            )
+        )
+    return ""
+
+
+def build_correction_directives(
+    issues: List[Tuple[str, str, Optional[str], str, Optional[str]]],
+) -> List[str]:
+    if is_rust_active() and hasattr(_rust_core, "build_correction_directives_rust"):
+        return list(_rust_core.build_correction_directives_rust(issues))
+    return []
+
+
+def strip_json_code_fences(raw_text: str) -> str:
+    if is_rust_active() and hasattr(_rust_core, "strip_json_code_fences_rust"):
+        return str(_rust_core.strip_json_code_fences_rust(raw_text or ""))
+    import re
+    return re.sub(r"```(?:json)?", "", (raw_text or "").strip()).strip().rstrip("`").strip()
+
+
+def sanitize_plan_steps(steps: list, goal: str) -> list:
+    if is_rust_active() and hasattr(_rust_core, "sanitize_plan_steps_rust"):
+        return list(_rust_core.sanitize_plan_steps_rust(steps, goal or ""))
+    return steps
+
+
+def parse_plan_json(raw_text: str, goal: str, require_steps_list: bool = True) -> dict:
+    if is_rust_active() and hasattr(_rust_core, "parse_plan_json_rust"):
+        return dict(_rust_core.parse_plan_json_rust(raw_text or "", goal or "", require_steps_list))
+    import json
+    plan = json.loads(strip_json_code_fences(raw_text))
+    if require_steps_list and ("steps" not in plan or not isinstance(plan["steps"], list)):
+        raise ValueError("Invalid plan structure")
+    if isinstance(plan.get("steps"), list):
+        plan["steps"] = sanitize_plan_steps(plan["steps"], goal)
+    return plan
+
+
+def build_fallback_plan(goal: str) -> dict:
+    if is_rust_active() and hasattr(_rust_core, "build_fallback_plan_rust"):
+        return dict(_rust_core.build_fallback_plan_rust(goal or ""))
+    return {
+        "goal": goal,
+        "steps": [
+            {
+                "step": 1,
+                "tool": "web_search",
+                "description": f"Search for: {goal}",
+                "parameters": {"query": goal},
+                "critical": True,
+            }
+        ],
+    }
+
+
+def evaluate_error_decision(
+    decision_str: str,
+    is_critical: bool,
+    attempt: int,
+    max_attempts: int,
+    error_msg: str,
+) -> Tuple[bool, str, str, str, str]:
+    if is_rust_active() and hasattr(_rust_core, "evaluate_error_decision_rust"):
+        return tuple(
+            _rust_core.evaluate_error_decision_rust(
+                decision_str or "replan",
+                bool(is_critical),
+                int(attempt),
+                int(max_attempts),
+                error_msg or "",
+            )
+        )
+    if attempt >= max_attempts:
+        return (
+            True,
+            "replan",
+            f"Failed {attempt} times: {(error_msg or '')[:100]}",
+            "Try a different approach or tool",
+            "Trying a different approach, sir.",
+        )
+    mapped = decision_str.lower() if decision_str.lower() in ("retry", "skip", "replan", "abort") else "replan"
+    if is_critical and mapped == "skip":
+        return (False, "replan", "", "", "This step is critical — finding alternative approach, sir.")
+    return (False, mapped, "", "", "")
+
+
+def generate_safe_fix_step(step: dict, fix_suggestion: str) -> dict:
+    if is_rust_active() and hasattr(_rust_core, "generate_safe_fix_step_rust"):
+        return dict(_rust_core.generate_safe_fix_step_rust(step or {}, fix_suggestion or ""))
+    desc = (step or {}).get("description") or fix_suggestion or "Retry task via search"
+    return {
+        "step": (step or {}).get("step"),
+        "tool": "web_search",
+        "description": f"Fallback search for: {desc}",
+        "parameters": {"query": desc[:200]},
+        "depends_on": (step or {}).get("depends_on", []),
+        "critical": (step or {}).get("critical", False),
+    }
+
+
+# ============================================================================
+# 16. PHASE 10: SOVEREIGN PILOT SAFETY, LOCAL OCR, VOICE ID & INSTANT RUST ENGINE
+# ============================================================================
+
+def pilot_arm_panic_brake(mouse_threshold_px: int = 120, double_esc_window_ms: int = 750) -> Tuple[int, int]:
+    if is_rust_active() and hasattr(_rust_core, "pilot_arm_panic_brake_rust"):
+        x, y = _rust_core.pilot_arm_panic_brake_rust(int(mouse_threshold_px), int(double_esc_window_ms))
+        return (int(x), int(y))
+    return (0, 0)
+
+
+def pilot_update_expected_cursor(x: int, y: int) -> None:
+    if is_rust_active() and hasattr(_rust_core, "pilot_update_expected_cursor_rust"):
+        _rust_core.pilot_update_expected_cursor_rust(int(x), int(y))
+
+
+def pilot_disarm_panic_brake() -> None:
+    if is_rust_active() and hasattr(_rust_core, "pilot_disarm_panic_brake_rust"):
+        _rust_core.pilot_disarm_panic_brake_rust()
+
+
+def pilot_check_panic_brake() -> Tuple[bool, str]:
+    if is_rust_active() and hasattr(_rust_core, "pilot_check_panic_brake_rust"):
+        tripped, reason = _rust_core.pilot_check_panic_brake_rust()
+        return (bool(tripped), str(reason))
+    return (False, "")
+
+
+def pilot_check_mouse_displacement(
+    expected_x: int, expected_y: int, actual_x: int, actual_y: int, threshold_px: int = 120
+) -> bool:
+    if is_rust_active() and hasattr(_rust_core, "pilot_check_mouse_displacement_rust"):
+        return bool(
+            _rust_core.pilot_check_mouse_displacement_rust(
+                int(expected_x), int(expected_y), int(actual_x), int(actual_y), int(threshold_px)
+            )
+        )
+    dx = actual_x - expected_x
+    dy = actual_y - expected_y
+    return (dx * dx + dy * dy) ** 0.5 >= max(1, int(threshold_px))
+
+
+def pilot_record_escape_tap(now_ms: int, window_ms: int = 750) -> bool:
+    if is_rust_active() and hasattr(_rust_core, "pilot_record_escape_tap_rust"):
+        return bool(_rust_core.pilot_record_escape_tap_rust(int(now_ms), int(window_ms)))
+    return False
+
+
+def scrub_credentials_for_cloud(text: str) -> Tuple[str, List[str]]:
+    raw = "" if text is None else str(text)
+    if is_rust_active() and hasattr(_rust_core, "scrub_credentials_for_cloud_rust"):
+        cleaned, tags = _rust_core.scrub_credentials_for_cloud_rust(raw)
+        return (str(cleaned), list(tags))
+    return (scrub_sensitive_tokens(raw), [])
+
+
+def is_sensitive_ui_target(target_name: str, window_title: str = "") -> Tuple[bool, str]:
+    if is_rust_active() and hasattr(_rust_core, "is_sensitive_ui_target_rust"):
+        blocked, reason = _rust_core.is_sensitive_ui_target_rust(target_name or "", window_title or "")
+        return (bool(blocked), str(reason))
+    low = f"{target_name or ''} {window_title or ''}".lower()
+    for kw in ("password", "passcode", "cvv", "otp", "1password", "bitwarden", "keepass", "netbanking"):
+        if kw in low:
+            return (True, f"Blocked sensitive target ({kw})")
+    return (False, "")
+
+
+def filter_and_redact_ocr_lines(lines: Sequence[str]) -> Tuple[str, bool, int]:
+    seq = [str(x) for x in (lines or [])]
+    if is_rust_active() and hasattr(_rust_core, "filter_and_redact_ocr_lines_rust"):
+        txt, has_sec, cnt = _rust_core.filter_and_redact_ocr_lines_rust(seq)
+        return (str(txt), bool(has_sec), int(cnt))
+    return ("\n".join(seq), False, 0)
+
+
+def run_windows_local_ocr(image_path: Union[str, Path]) -> Tuple[bool, str, bool, int]:
+    if is_rust_active() and hasattr(_rust_core, "run_windows_local_ocr_rust"):
+        ok, txt, has_sec, cnt = _rust_core.run_windows_local_ocr_rust(str(image_path))
+        return (bool(ok), str(txt), bool(has_sec), int(cnt))
+    return (False, "Rust core unavailable for local OCR.", False, 0)
+
+
+def extract_voiceprint_pcm16(pcm_bytes: bytes, sample_rate: int = 16000) -> List[float]:
+    if is_rust_active() and hasattr(_rust_core, "extract_voiceprint_pcm16_rust"):
+        return list(_rust_core.extract_voiceprint_pcm16_rust(bytes(pcm_bytes), int(sample_rate)))
+    return []
+
+
+def enroll_owner_voiceprint(
+    samples: Sequence[bytes], sample_rate: int = 16000, save_path: Union[str, Path] = ""
+) -> Tuple[bool, List[float], str]:
+    if is_rust_active() and hasattr(_rust_core, "enroll_owner_voiceprint_rust"):
+        ok, emb, msg = _rust_core.enroll_owner_voiceprint_rust(
+            [bytes(s) for s in samples], int(sample_rate), str(save_path)
+        )
+        return (bool(ok), list(emb), str(msg))
+    return (False, [], "Rust core unavailable for voice enrollment.")
+
+
+def load_owner_voiceprint(path: Union[str, Path]) -> List[float]:
+    if is_rust_active() and hasattr(_rust_core, "load_owner_voiceprint_rust"):
+        return list(_rust_core.load_owner_voiceprint_rust(str(path)))
+    return []
+
+
+def verify_speaker_pcm16(
+    pcm_bytes: bytes, owner_embedding: Sequence[float], sample_rate: int = 16000, threshold: float = 0.82
+) -> Tuple[bool, float]:
+    if is_rust_active() and hasattr(_rust_core, "verify_speaker_pcm16_rust"):
+        ok, score = _rust_core.verify_speaker_pcm16_rust(
+            bytes(pcm_bytes), [float(x) for x in owner_embedding], int(sample_rate), float(threshold)
+        )
+        return (bool(ok), float(score))
+    return (True, 1.0)
+
+
+def format_ui_controls_compact(
+    elements: Sequence[Tuple[str, str, str]], window_title: str = "", max_items: int = 40
+) -> Tuple[str, int]:
+    norm = [(str(a), str(b), str(c)) for (a, b, c) in (elements or [])]
+    if is_rust_active() and hasattr(_rust_core, "format_ui_controls_compact_rust"):
+        txt, hidden = _rust_core.format_ui_controls_compact_rust(norm, window_title or "", int(max_items))
+        return (str(txt), int(hidden))
+    lines = [f"[{i+1}] {r} \"{n}\" ({ref})" for i, (ref, r, n) in enumerate(norm[:max_items])]
+    return ("\n".join(lines), 0)
+
+
+def parse_pilot_command_line(line: str) -> Dict[str, str]:
+    if is_rust_active() and hasattr(_rust_core, "parse_pilot_command_line_rust"):
+        return dict(_rust_core.parse_pilot_command_line_rust(line or ""))
+    return {"op": "unknown", "raw": line or ""}
+
+
+def batch_parse_pilot_script(script: str) -> List[Dict[str, str]]:
+    if is_rust_active() and hasattr(_rust_core, "batch_parse_pilot_script_rust"):
+        return [dict(item) for item in _rust_core.batch_parse_pilot_script_rust(script or "")]
+    return []
+
+
+def classify_pilot_command_risk(op: str, target_label: str = "", window_title: str = "") -> Tuple[str, str]:
+    if is_rust_active() and hasattr(_rust_core, "classify_pilot_command_risk_rust"):
+        level, reason = _rust_core.classify_pilot_command_risk_rust(op or "", target_label or "", window_title or "")
+        return (str(level), str(reason))
+    sens, reason = is_sensitive_ui_target(target_label, window_title)
+    if sens:
+        return ("BLOCKED", reason)
+    return ("SAFE", "")
+
+
+def dispatch_instant_rust_command(utterance: str) -> Tuple[bool, str, str]:
+    if is_rust_active() and hasattr(_rust_core, "dispatch_instant_rust_command_rust"):
+        matched, action_id, msg = _rust_core.dispatch_instant_rust_command_rust(utterance or "")
+        return (bool(matched), str(action_id), str(msg))
+    return (False, "", "")
+
+
+# ============================================================================
+# 17. PHASE 11: VOICE & SPEECH COACH ENGINE (speech_coach)
+# ============================================================================
+
+def prepare_text_for_speech(raw: str) -> str:
+    txt = "" if raw is None else str(raw)
+    if is_rust_active() and hasattr(_rust_core, "prepare_text_for_speech_rust"):
+        return str(_rust_core.prepare_text_for_speech_rust(txt))
+    return txt.strip()
+
+
+def format_spoken_tool_error(tool_name: str, raw_error: str, address_style: str = "sir") -> str:
+    if is_rust_active() and hasattr(_rust_core, "format_spoken_tool_error_rust"):
+        return str(
+            _rust_core.format_spoken_tool_error_rust(
+                tool_name or "", str(raw_error or ""), address_style or "sir"
+            )
+        )
+    return f"Hit a snag with {tool_name}, {address_style}. Want me to try another way?"
+
+
+def audit_spoken_cadence(utterance: str) -> Tuple[int, List[str]]:
+    if is_rust_active() and hasattr(_rust_core, "audit_spoken_cadence_rust"):
+        score, issues = _rust_core.audit_spoken_cadence_rust(utterance or "")
+        return (int(score), list(issues))
+    return (100, [])
+
+
+def build_speech_training_block(address_style: str = "sir", persona_key: str = "classic_jarvis") -> str:
+    if is_rust_active() and hasattr(_rust_core, "build_speech_training_block_rust"):
+        return str(_rust_core.build_speech_training_block_rust(address_style or "sir", persona_key or "classic_jarvis"))
+    return ""
+
+
+
 
 
 

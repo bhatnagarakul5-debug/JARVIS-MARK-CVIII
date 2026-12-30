@@ -31,7 +31,9 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple, Any, Union
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 SECURITY_LOG_PATH = BASE_DIR / "memory" / "security_events.log"
 
@@ -650,23 +652,44 @@ class IntegritySeal:
         return hasher.hexdigest()
 
     @classmethod
+    def _is_standalone_frozen(cls) -> bool:
+        return bool(getattr(sys, "frozen", False)) and not (BASE_DIR / "main.py").exists()
+
+    @classmethod
+    def _baseline_path(cls) -> Path:
+        if cls._is_standalone_frozen():
+            return BASE_DIR / "config" / "integrity_baseline_frozen.json"
+        return cls.BASELINE_FILE
+
+    @classmethod
+    def _monitored_targets(cls) -> List[str]:
+        if cls._is_standalone_frozen():
+            exe_name = Path(sys.executable).name
+            targets = [exe_name]
+            if (BASE_DIR / "actions" / "remote_bridge.py").is_file():
+                targets.append("actions/remote_bridge.py")
+            return targets
+        return list(cls.CORE_FILES)
+
+    @classmethod
     def generate_baseline(cls, force: bool = False) -> Dict[str, str]:
         """Creates or updates the integrity baseline file."""
-        cls.BASELINE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        if cls.BASELINE_FILE.exists() and not force:
+        baseline_file = cls._baseline_path()
+        baseline_file.parent.mkdir(parents=True, exist_ok=True)
+        if baseline_file.exists() and not force:
             try:
-                with open(cls.BASELINE_FILE, "r", encoding="utf-8") as f:
+                with open(baseline_file, "r", encoding="utf-8") as f:
                     return json.load(f)
             except Exception:
                 pass
 
         baseline = {}
-        for rel in cls.CORE_FILES:
+        for rel in cls._monitored_targets():
             h = cls.compute_file_hash(rel)
             if h:
                 baseline[rel] = h
 
-        with open(cls.BASELINE_FILE, "w", encoding="utf-8") as f:
+        with open(baseline_file, "w", encoding="utf-8") as f:
             json.dump(baseline, f, indent=4)
         return baseline
 
@@ -676,7 +699,8 @@ class IntegritySeal:
         Verifies monitored core files against baseline.
         Returns: {status, is_valid, modified_files, missing_files, message}
         """
-        if not cls.BASELINE_FILE.exists():
+        baseline_file = cls._baseline_path()
+        if not baseline_file.exists():
             baseline = cls.generate_baseline(force=True)
             return {
                 "status": "INITIALIZED",
@@ -687,7 +711,7 @@ class IntegritySeal:
             }
 
         try:
-            with open(cls.BASELINE_FILE, "r", encoding="utf-8") as f:
+            with open(baseline_file, "r", encoding="utf-8") as f:
                 baseline = json.load(f)
         except Exception:
             return {"status": "ERROR", "is_valid": False, "message": "Baseline corrupted"}

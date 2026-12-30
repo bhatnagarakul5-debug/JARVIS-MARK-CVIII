@@ -3,7 +3,7 @@
 //! Provides zero-GIL, multi-core native Rust implementations for:
 //! 1. Cryptographic Integrity, Multi-Core SHA-256 Hashing & Prompt-Injection Firewall
 //! 2. Document QA Scanner, Math/Table Validator, Citation Matcher, Claim Classifier & AI-Humanizer Scrubber
-//! 3. Camera Vision, Motion Diffing, Anti-Shoulder-Surfer Peeker Zone, Privacy Blur & Face Histogram Correlation
+//! 3. Face Histogram Correlation
 //! 4. Real-Time Audio DSP, Voice Activity Detection (VAD) & Video Silence Cut-Point Finder
 //! 5. Vector Memory Cosine Search, BM25 Ranking & Multi-Core 100k-File Search (`walkdir`)
 //! 6. Native Win32 Working-Set RAM Compactor, Pycache Cleaner, Emotional Spectrum Evaluator & Offline Router
@@ -13,6 +13,10 @@ use rayon::prelude::*;
 use regex::Regex;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
+
+mod phase9;
+mod sovereign_pilot;
+mod speech_coach;
 use std::fs;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -317,7 +321,7 @@ fn analyze_humanizer_metrics_rust(text: &str) -> HashMap<String, f64> {
 }
 
 #[pyfunction]
-fn scrub_ai_watermarks_rust(text: &str) -> String {
+pub(crate) fn scrub_ai_watermarks_rust(text: &str) -> String {
     if text.trim().is_empty() {
         return String::new();
     }
@@ -764,140 +768,8 @@ fn classify_claim_type_rust(sentence: &str) -> String {
 }
 
 // ============================================================================
-// 3. CAMERA VISION, MOTION DIFFING, PRIVACY BLUR & FACE HISTOGRAM CORRELATION
+// 3. FACE HISTOGRAM CORRELATION
 // ============================================================================
-
-#[pyfunction]
-fn analyze_frame_motion_and_peeker_rust(
-    py: Python<'_>,
-    prev_rgb: &[u8],
-    curr_rgb: &[u8],
-    width: u32,
-    height: u32,
-    pixel_threshold: u8,
-) -> PyResult<HashMap<String, f64>> {
-    let result = py.allow_threads(|| {
-        let mut out = HashMap::new();
-        let n = prev_rgb.len().min(curr_rgb.len());
-        if n < 3 || width == 0 || height == 0 {
-            out.insert("motion_pct".to_string(), 0.0);
-            out.insert("peeker_zone_motion_pct".to_string(), 0.0);
-            out.insert("avg_brightness".to_string(), 0.0);
-            out.insert("alert_triggered".to_string(), 0.0);
-            return out;
-        }
-
-        let total_pixels = (n / 3) as f64;
-        let mut changed_pixels = 0u64;
-        let mut peeker_changed = 0u64;
-        let mut peeker_total = 0u64;
-        let mut brightness_sum = 0u64;
-
-        let w_usize = width as usize;
-        let left_peeker_x = w_usize / 4;
-        let right_peeker_x = (w_usize * 3) / 4;
-
-        for px_idx in 0..(n / 3) {
-            let base = px_idx * 3;
-            let r1 = prev_rgb[base] as i16;
-            let g1 = prev_rgb[base + 1] as i16;
-            let b1 = prev_rgb[base + 2] as i16;
-
-            let r2 = curr_rgb[base] as i16;
-            let g2 = curr_rgb[base + 1] as i16;
-            let b2 = curr_rgb[base + 2] as i16;
-
-            brightness_sum += ((r2 + g2 + b2) / 3) as u64;
-
-            let diff = ((r2 - r1).abs() + (g2 - g1).abs() + (b2 - b1).abs()) / 3;
-            let is_changed = diff >= (pixel_threshold as i16);
-            if is_changed {
-                changed_pixels += 1;
-            }
-
-            let x = px_idx % w_usize;
-            if x < left_peeker_x || x > right_peeker_x {
-                peeker_total += 1;
-                if is_changed {
-                    peeker_changed += 1;
-                }
-            }
-        }
-
-        let motion_pct = (changed_pixels as f64 / total_pixels) * 100.0;
-        let peeker_pct = if peeker_total > 0 {
-            (peeker_changed as f64 / peeker_total as f64) * 100.0
-        } else {
-            0.0
-        };
-        let avg_b = brightness_sum as f64 / total_pixels;
-        let alert = if peeker_pct > 6.5 || motion_pct > 12.0 { 1.0 } else { 0.0 };
-
-        out.insert("motion_pct".to_string(), (motion_pct * 100.0).round() / 100.0);
-        out.insert("peeker_zone_motion_pct".to_string(), (peeker_pct * 100.0).round() / 100.0);
-        out.insert("avg_brightness".to_string(), (avg_b * 10.0).round() / 10.0);
-        out.insert("alert_triggered".to_string(), alert);
-        out
-    });
-    Ok(result)
-}
-
-#[pyfunction]
-fn apply_privacy_blur_rust(
-    py: Python<'_>,
-    rgb_bytes: &[u8],
-    width: u32,
-    height: u32,
-    block_size: u32,
-) -> PyResult<Vec<u8>> {
-    let blurred = py.allow_threads(|| {
-        let mut out = rgb_bytes.to_vec();
-        let w = width as usize;
-        let h = height as usize;
-        let bs = block_size.max(4) as usize;
-        if out.len() < w * h * 3 {
-            return out;
-        }
-
-        for by in (0..h).step_by(bs) {
-            for bx in (0..w).step_by(bs) {
-                let mut r_sum = 0u64;
-                let mut g_sum = 0u64;
-                let mut b_sum = 0u64;
-                let mut count = 0u64;
-
-                let y_end = (by + bs).min(h);
-                let x_end = (bx + bs).min(w);
-
-                for y in by..y_end {
-                    for x in bx..x_end {
-                        let idx = (y * w + x) * 3;
-                        r_sum += out[idx] as u64;
-                        g_sum += out[idx + 1] as u64;
-                        b_sum += out[idx + 2] as u64;
-                        count += 1;
-                    }
-                }
-
-                if count > 0 {
-                    let r_avg = (r_sum / count) as u8;
-                    let g_avg = (g_sum / count) as u8;
-                    let b_avg = (b_sum / count) as u8;
-                    for y in by..y_end {
-                        for x in bx..x_end {
-                            let idx = (y * w + x) * 3;
-                            out[idx] = r_avg;
-                            out[idx + 1] = g_avg;
-                            out[idx + 2] = b_avg;
-                        }
-                    }
-                }
-            }
-        }
-        out
-    });
-    Ok(blurred)
-}
 
 #[pyfunction]
 fn compare_grayscale_histograms_rust(img_a_gray: &[u8], img_b_gray: &[u8]) -> f64 {
@@ -1927,7 +1799,7 @@ fn extract_public_defs_rust(code: &str) -> Vec<String> {
 }
 
 #[pyfunction]
-fn detect_ai_patterns_rust(
+pub(crate) fn detect_ai_patterns_rust(
     text: &str,
 ) -> (i32, i32, f64, usize, usize, Vec<String>, String) {
     let clean = text.trim();
@@ -3890,11 +3762,11 @@ fn render_volumetric_orb_rgba_rust<'py>(
 fn rust_engine_info() -> HashMap<String, String> {
     let mut info = HashMap::new();
     info.insert("engine".to_string(), "jarvis_rust_core".to_string());
-    info.insert("version".to_string(), "108.8.0 (Sovereign Core Phase-8 Zero-Chrome & Lazy Memory Core)".to_string());
+    info.insert("version".to_string(), "108.11.0 (Sovereign Core Phase-11 Voice & Speech Coach Engine)".to_string());
     info.insert("threads".to_string(), rayon::current_num_threads().to_string());
     info.insert(
         "subsystems".to_string(),
-        "security_seal, prompt_injection_shield, bounded_rate_limiter, path_safety_validator, python_code_safety_auditor, chained_security_ledger, port_risk_analyzer, destructive_guard, win32_clipboard_wiper, clipboard_history_vault, git_secret_auditor, doc_scanner, doc_classifier, markdown_normalizer, bibliography_ungluer, source_authority_tiering, math_validator, spreadsheet_validator, citation_matcher, claim_classifier, claim_concordance_verifier, ai_detector, watermark_scrubber, camera_vision, face_histogram, audio_dsp, memory_bm25_vector, fast_file_search, win32_ram_trimmer, win32_process_priority, cpu_thread_governor, win32_ghost_protocol, hardware_equilibrium_engine, tcp_latency_probe, bloat_process_detector, diagnostics_formatter, project_scaffolder, long_conversation_engine, rss_xml_parser, url_filter, pycache_cleaner, emotional_spectrum, human_reactions, conversation_topic_tracker, conversation_jsonl_logger, weather_url_builder, reminder_parser, voice_macro_planner, archive_url_builder, parallel_task_formatter, offline_win32_engine, self_evolution_parsers, volumetric_orb_shader".to_string(),
+        "security_seal, prompt_injection_shield, bounded_rate_limiter, path_safety_validator, python_code_safety_auditor, chained_security_ledger, port_risk_analyzer, destructive_guard, win32_clipboard_wiper, clipboard_history_vault, git_secret_auditor, doc_scanner, doc_classifier, markdown_normalizer, bibliography_ungluer, source_authority_tiering, math_validator, spreadsheet_validator, citation_matcher, claim_classifier, claim_concordance_verifier, ai_detector, watermark_scrubber, face_histogram, audio_dsp, memory_bm25_vector, fast_file_search, win32_ram_trimmer, win32_process_priority, cpu_thread_governor, win32_ghost_protocol, hardware_equilibrium_engine, tcp_latency_probe, bloat_process_detector, diagnostics_formatter, project_scaffolder, long_conversation_engine, rss_xml_parser, url_filter, pycache_cleaner, emotional_spectrum, human_reactions, conversation_topic_tracker, conversation_jsonl_logger, weather_url_builder, reminder_parser, voice_macro_planner, archive_url_builder, parallel_task_formatter, offline_win32_engine, self_evolution_parsers, volumetric_orb_shader, personality_engine, humanizer_engine, doc_qa_scoring, agent_plan_guard, pilot_panic_guard, credential_stripper, local_screen_ocr, voice_id_rust, pilot_command_parser, instant_rust_commands, speech_coach".to_string(),
     );
     info
 }
@@ -3921,8 +3793,6 @@ fn jarvis_rust_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(split_glued_bibliography_rust, m)?)?;
     m.add_function(wrap_pyfunction!(normalize_markdown_rust, m)?)?;
     m.add_function(wrap_pyfunction!(audit_files_for_secrets_rust, m)?)?;
-    m.add_function(wrap_pyfunction!(analyze_frame_motion_and_peeker_rust, m)?)?;
-    m.add_function(wrap_pyfunction!(apply_privacy_blur_rust, m)?)?;
     m.add_function(wrap_pyfunction!(compare_grayscale_histograms_rust, m)?)?;
     m.add_function(wrap_pyfunction!(analyze_pcm16_audio_rust, m)?)?;
     m.add_function(wrap_pyfunction!(detect_audio_silence_segments_rust, m)?)?;
@@ -3976,5 +3846,8 @@ fn jarvis_rust_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(analyze_exposed_ports_rust, m)?)?;
     m.add_function(wrap_pyfunction!(render_volumetric_orb_rgba_rust, m)?)?;
     m.add_function(wrap_pyfunction!(rust_engine_info, m)?)?;
+    phase9::register_phase9(m)?;
+    sovereign_pilot::register_sovereign_pilot(m)?;
+    speech_coach::register_speech_coach(m)?;
     Ok(())
 }

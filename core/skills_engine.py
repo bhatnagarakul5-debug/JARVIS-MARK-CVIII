@@ -12,11 +12,13 @@ import inspect
 from pathlib import Path
 from typing import Dict, Any, Optional
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 ACTIONS_DIR = BASE_DIR / "actions"
 
 _PROTECTED_CORE_SKILLS = {
-    "agent_desktop", "anti_shoulder_surfer", "antigravity_coder", "antigravity_ide_bridge",
+    "agent_desktop", "antigravity_coder", "antigravity_ide_bridge",
     "archive_intel", "audio_device_manager", "auto_video_editor", "browser_control",
     "calendar_manager", "call_manager", "camera_system", "clipboard_manager", "code_helper",
     "college_hub", "computer_control", "computer_settings", "cooldown_protocol",
@@ -26,7 +28,7 @@ _PROTECTED_CORE_SKILLS = {
     "game_updater", "ghost_protocol", "make_call", "news_intel", "open_app",
     "personality_engine", "presentation_designer", "project_autopilot", "reminder",
     "remote_bridge", "research_assistant", "scheduler", "screen_processor", "search_memory",
-    "security_footage", "security_shield", "self_edit", "send_message", "smart_reply",
+    "self_edit", "send_message", "smart_reply",
     "spotify_control", "stunt_bridge", "system_diagnostics", "system_monitor",
     "tab_manager", "voice_macros", "war_mode", "weather_report", "web_search",
     "whatsapp_connector", "whatsapp_reader", "youtube_video",

@@ -255,9 +255,12 @@ Fixed code:"""
     return _clean_code(response.text)
 
 
+from core.app_paths import get_python_executable
+
+
 def _run_file(path: Path, args: list, timeout: int) -> str:
     interpreters = {
-        ".py":  [sys.executable],
+        ".py":  [get_python_executable()],
         ".js":  ["node"],
         ".ts":  ["ts-node"],
         ".sh":  ["bash"],

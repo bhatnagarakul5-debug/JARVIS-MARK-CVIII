@@ -16,7 +16,9 @@ from pathlib import Path
 from typing import Optional, List, Union, Any
 from google import genai
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 
 
 def _load_keys() -> dict:

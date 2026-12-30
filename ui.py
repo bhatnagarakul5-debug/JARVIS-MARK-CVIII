@@ -16,19 +16,58 @@ from PyQt6.QtCore import (
     QPoint, QPointF, QRectF, Qt, QTimer, pyqtSignal,
 )
 from PyQt6.QtGui import (
-    QBrush, QColor, QDragEnterEvent, QDropEvent, QFont, QImage,
+    QAction, QBrush, QColor, QDragEnterEvent, QDropEvent, QFont, QIcon, QImage,
     QKeySequence, QLinearGradient, QPainter, QPen, QRadialGradient, QRegion, QShortcut,
 )
 from PyQt6.QtWidgets import (
     QApplication, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
-    QMainWindow, QPushButton, QTextEdit, QVBoxLayout, QWidget,
+    QMainWindow, QMenu, QPushButton, QSystemTrayIcon, QTextEdit, QVBoxLayout, QWidget,
 )
+
+from core.app_paths import get_base_dir as _app_get_base_dir, get_resource_path as _app_get_resource_path
 
 
 def _base_dir() -> Path:
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).parent
-    return Path(__file__).resolve().parent
+    return _app_get_base_dir()
+
+
+_APP_ICON_CACHE = None
+_ACTIVE_TRAY_ICON = None
+
+
+def _hide_active_tray() -> None:
+    global _ACTIVE_TRAY_ICON
+    try:
+        if _ACTIVE_TRAY_ICON is not None:
+            _ACTIVE_TRAY_ICON.hide()
+    except Exception:
+        pass
+
+
+def _set_windows_app_id() -> None:
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "SovereignCore.JARVIS.MarkCVIII.108"
+            )
+        except Exception:
+            pass
+
+
+def _resolve_icon_path() -> Path | None:
+    for name in ("jarvis_icon.ico", "jarvis_logo_original.png"):
+        p = _app_get_resource_path(name)
+        if p.exists():
+            return p
+    return None
+
+
+def _get_app_icon() -> QIcon:
+    global _APP_ICON_CACHE
+    if _APP_ICON_CACHE is None:
+        icon_path = _resolve_icon_path()
+        _APP_ICON_CACHE = QIcon(str(icon_path)) if icon_path else QIcon()
+    return _APP_ICON_CACHE
 
 
 BASE_DIR      = _base_dir()
@@ -78,6 +117,8 @@ class SetupOverlay(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setWindowTitle("J.A.R.V.I.S // Setup")
+        self.setWindowIcon(_get_app_icon())
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedSize(440, 320)
@@ -160,55 +201,6 @@ class SetupOverlay(QWidget):
         self.close()
 
 
-class PrivacyVeilOverlay(QWidget):
-    """Full-screen security shield engaged when Anti-Shoulder Surfer detects an onlooker."""
-    dismissed = pyqtSignal()
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.Tool)
-        screen = QApplication.primaryScreen().geometry()
-        self.setGeometry(screen)
-        self.setStyleSheet("background: rgba(3, 6, 11, 248);")
-
-        lay = QVBoxLayout(self)
-        lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        card = QFrame()
-        card.setFixedSize(480, 220)
-        card.setStyleSheet(f"background: {C.PANEL}; border: 1px solid {C.RED}; border-radius: 4px;")
-        c_lay = QVBoxLayout(card)
-        c_lay.setContentsMargins(24, 20, 24, 20)
-        c_lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        t1 = QLabel("SENTRY PRIVACY VEIL // ACTIVE")
-        t1.setFont(QFont("Consolas", 11, QFont.Weight.Bold))
-        t1.setStyleSheet(f"color: {C.RED}; border: none;")
-        t1.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        c_lay.addWidget(t1)
-
-        t2 = QLabel("Unrecognized presence detected behind workstation.\nDisplay masked to protect active workspace.")
-        t2.setFont(QFont("Consolas", 8))
-        t2.setStyleSheet(f"color: {C.TEXT_MED}; border: none;")
-        t2.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        c_lay.addWidget(t2)
-
-        btn = QPushButton("DISMISS [ESC]")
-        btn.setFixedSize(160, 30)
-        btn.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
-        btn.setStyleSheet(f"color: {C.RED}; background: {C.DARK}; border: 1px solid {C.RED};")
-        btn.clicked.connect(self.dismissed.emit)
-        c_lay.addWidget(btn, alignment=Qt.AlignmentFlag.AlignCenter)
-        lay.addWidget(card)
-
-    def mousePressEvent(self, _):
-        self.dismissed.emit()
-
-    def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_Space, Qt.Key.Key_Return):
-            self.dismissed.emit()
-
-
 class JarvisOpeningScreen(QWidget):
     """
     Architectural Stealth Boot Plate (520x200 px).
@@ -218,6 +210,7 @@ class JarvisOpeningScreen(QWidget):
     def __init__(self, on_complete=None, parent=None):
         super().__init__(parent)
         self.on_complete = on_complete
+        self.setWindowIcon(_get_app_icon())
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
             Qt.WindowType.WindowStaysOnTopHint |
@@ -516,11 +509,11 @@ class HolographicOrbWindow(QMainWindow):
     _emotion_sig      = pyqtSignal(str, str)
     _gesture_sig      = pyqtSignal(str)
     _fps_throttle_sig = pyqtSignal(int)
-    _privacy_veil_sig = pyqtSignal(bool, str)
 
     def __init__(self, face_path: str = ""):
         super().__init__()
         self.setWindowTitle("J.A.R.V.I.S // SOLID HOLOGRAPHIC ORB")
+        self.setWindowIcon(_get_app_icon())
         self.setAcceptDrops(True)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
@@ -571,7 +564,7 @@ class HolographicOrbWindow(QMainWindow):
         t_lay.setSpacing(7)
 
         # Operator Badge
-        self._id_lbl = QLabel("AKUL // LVIII")
+        self._id_lbl = QLabel("AKUL // CVIII")
         self._id_lbl.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
         self._id_lbl.setStyleSheet("color: #00e1ff; border: none; background: transparent;")
         t_lay.addWidget(self._id_lbl)
@@ -661,9 +654,7 @@ class HolographicOrbWindow(QMainWindow):
         self._state_sig.connect(self._apply_state)
         self._notif_sig.connect(self._on_notification)
         self._emotion_sig.connect(self._apply_emotion)
-        self._privacy_veil_sig.connect(self._on_set_privacy_veil)
 
-        self._privacy_veil: PrivacyVeilOverlay | None = None
         self._overlay: SetupOverlay | None = None
 
         self._ready = self._check_config()
@@ -896,28 +887,6 @@ class HolographicOrbWindow(QMainWindow):
     def update_dashboard(self, wx: str = None, evt: str = None, mail: str = None, **kwargs):
         pass
 
-    def set_privacy_veil(self, enabled: bool, reason: str = ""):
-        self._privacy_veil_sig.emit(enabled, reason)
-
-    def _dismiss_privacy_veil(self):
-        self._on_set_privacy_veil(False)
-        try:
-            from actions.anti_shoulder_surfer import get_anti_shoulder_surfer
-            get_anti_shoulder_surfer().dismiss_veil()
-        except Exception:
-            pass
-
-    def _on_set_privacy_veil(self, enabled: bool, reason: str = ""):
-        if enabled:
-            if not self._privacy_veil:
-                self._privacy_veil = PrivacyVeilOverlay()
-                self._privacy_veil.dismissed.connect(self._dismiss_privacy_veil)
-            self._privacy_veil.show()
-            self._privacy_veil.raise_()
-        else:
-            if self._privacy_veil and self._privacy_veil.isVisible():
-                self._privacy_veil.hide()
-
     def _check_config(self) -> bool:
         if not API_FILE.exists():
             return False
@@ -963,9 +932,6 @@ class HolographicOrbWindow(QMainWindow):
             from actions.camera_system import camera_mgr
             if camera_mgr.is_active:
                 camera_mgr.stop()
-            from actions.anti_shoulder_surfer import get_anti_shoulder_surfer
-            if get_anti_shoulder_surfer().is_active():
-                get_anti_shoulder_surfer().stop_sentry()
         except Exception:
             pass
         super().closeEvent(event)
@@ -977,7 +943,7 @@ class MainWindow(QMainWindow):
     - Zero continuous timers when idle (0% CPU / 0% iGPU).
     - Never blocks browser tabs, code editors, or app canvases.
     - Auto-dims to 0.72 opacity when idle; snaps to 0.97 on hover or active command.
-    - Collapses to a 68x22 px Edge Micro-Tag ('M-LVIII') when '_' is clicked.
+    - Collapses to a 68x22 px Edge Micro-Tag ('M-CVIII') when '_' is clicked.
     """
     _log_sig          = pyqtSignal(str)
     _state_sig        = pyqtSignal(str)
@@ -987,7 +953,6 @@ class MainWindow(QMainWindow):
     _emotion_sig      = pyqtSignal(str, str)
     _gesture_sig      = pyqtSignal(str)
     _fps_throttle_sig = pyqtSignal(int)
-    _privacy_veil_sig = pyqtSignal(bool, str)
 
     _BAR_W  = 700
     _BAR_H  = 28
@@ -997,6 +962,7 @@ class MainWindow(QMainWindow):
     def __init__(self, face_path: str = ""):
         super().__init__()
         self.setWindowTitle("J.A.R.V.I.S // MARK CVIII (MARK 108 SOVEREIGN CORE)")
+        self.setWindowIcon(_get_app_icon())
         self.setAcceptDrops(True)
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
@@ -1034,7 +1000,7 @@ class MainWindow(QMainWindow):
         self._root_lay.setSpacing(3)
 
         # 1. Collapsed Edge Micro-Tag (68x22 px, hidden unless user clicks '_')
-        self._edge_btn = QPushButton("M-LVIII")
+        self._edge_btn = QPushButton("M-CVIII")
         self._edge_btn.setFixedSize(self._MINI_W, self._MINI_H)
         self._edge_btn.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
         self._edge_btn.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -1070,7 +1036,7 @@ class MainWindow(QMainWindow):
         self._led.setStyleSheet(f"background: {C.PRI}; border: none; border-radius: 1px;")
         b_lay.addWidget(self._led)
 
-        self._id_lbl = QLabel("AKUL // LVIII")
+        self._id_lbl = QLabel("AKUL // CVIII")
         self._id_lbl.setFont(QFont("Consolas", 8, QFont.Weight.Bold))
         self._id_lbl.setStyleSheet(f"color: {C.PRI}; border: none; background: transparent;")
         b_lay.addWidget(self._id_lbl)
@@ -1216,9 +1182,7 @@ class MainWindow(QMainWindow):
         self._state_sig.connect(self._apply_state)
         self._notif_sig.connect(self._on_notification)
         self._emotion_sig.connect(self._apply_emotion)
-        self._privacy_veil_sig.connect(self._on_set_privacy_veil)
 
-        self._privacy_veil: PrivacyVeilOverlay | None = None
         self._overlay: SetupOverlay | None = None
 
         self._ready = self._check_config()
@@ -1331,9 +1295,6 @@ class MainWindow(QMainWindow):
             pass
 
     def _on_escape(self):
-        if self._privacy_veil and self._privacy_veil.isVisible():
-            self._dismiss_privacy_veil()
-            return
         if self._cmd_panel.isVisible() or self._drawer.isVisible():
             self._cmd_panel.setVisible(False)
             self._drawer.setVisible(False)
@@ -1349,11 +1310,7 @@ class MainWindow(QMainWindow):
 
     def _close_jarvis(self):
         try:
-            if self._privacy_veil:
-                self._privacy_veil.close()
-        except Exception:
-            pass
-        try:
+            _hide_active_tray()
             self.close()
             QApplication.quit()
         finally:
@@ -1583,28 +1540,6 @@ class MainWindow(QMainWindow):
         self._apply_blade_style(C.RED if enabled else C.BORDER)
         self._ticker_lbl.setText("WAR PROTOCOL // ACTIVE" if enabled else "STANDBY // RESTORED")
 
-    def set_privacy_veil(self, enabled: bool, reason: str = ""):
-        self._privacy_veil_sig.emit(enabled, reason)
-
-    def _dismiss_privacy_veil(self):
-        self._on_set_privacy_veil(False)
-        try:
-            from actions.anti_shoulder_surfer import get_anti_shoulder_surfer
-            get_anti_shoulder_surfer().dismiss_veil()
-        except Exception:
-            pass
-
-    def _on_set_privacy_veil(self, enabled: bool, reason: str = ""):
-        if enabled:
-            if not self._privacy_veil:
-                self._privacy_veil = PrivacyVeilOverlay()
-                self._privacy_veil.dismissed.connect(self._dismiss_privacy_veil)
-            self._privacy_veil.show()
-            self._privacy_veil.raise_()
-        else:
-            if self._privacy_veil and self._privacy_veil.isVisible():
-                self._privacy_veil.hide()
-
     def _check_config(self) -> bool:
         if not API_FILE.exists():
             return False
@@ -1639,9 +1574,6 @@ class MainWindow(QMainWindow):
             from actions.camera_system import camera_mgr
             if camera_mgr.is_active:
                 camera_mgr.stop()
-            from actions.anti_shoulder_surfer import get_anti_shoulder_surfer
-            if get_anti_shoulder_surfer().is_active():
-                get_anti_shoulder_surfer().stop_sentry()
         except Exception:
             pass
         super().closeEvent(event)
@@ -1660,10 +1592,15 @@ class _RootShim:
 
 class JarvisUI:
     def __init__(self, face_path: str = "", size=None, show_splash: bool = True):
+        _set_windows_app_id()
         self._app = QApplication.instance() or QApplication(sys.argv)
         self._app.setStyle("Fusion")
+        self._app.setApplicationName("J.A.R.V.I.S. Mark CVIII")
+        self._app.setApplicationDisplayName("J.A.R.V.I.S. Mark CVIII (Sovereign Core)")
+        self._app.setWindowIcon(_get_app_icon())
         self._face_path = face_path
         self._ui_mode = self._get_saved_ui_mode()
+        self._tray_icon = None
 
         if self._ui_mode == "blade":
             self._win = MainWindow(face_path)
@@ -1672,12 +1609,74 @@ class JarvisUI:
 
         self._win.on_switch_mode = self.switch_ui_mode
         self.root = _RootShim(self._app)
+        self._init_tray_icon(_get_app_icon())
+        try:
+            self._app.aboutToQuit.connect(self._cleanup_tray)
+        except Exception:
+            pass
 
         if show_splash:
             self._splash = JarvisOpeningScreen(on_complete=self._win.show)
             self._splash.show()
         else:
             self._win.show()
+
+    def _init_tray_icon(self, icon: QIcon):
+        try:
+            if not QSystemTrayIcon.isSystemTrayAvailable() or icon.isNull():
+                return
+            tray = QSystemTrayIcon(icon, self._app)
+            tray.setToolTip("J.A.R.V.I.S. Mark CVIII — Sovereign Core")
+            menu = QMenu()
+            act_show = QAction("Show / Focus J.A.R.V.I.S.", menu)
+            act_show.triggered.connect(self._focus_window)
+            menu.addAction(act_show)
+
+            act_switch = QAction("Switch UI Mode (Orb / Blade)", menu)
+            act_switch.triggered.connect(self.toggle_ui_mode)
+            menu.addAction(act_switch)
+
+            menu.addSeparator()
+            act_exit = QAction("Exit J.A.R.V.I.S.", menu)
+            act_exit.triggered.connect(self._exit_from_tray)
+            menu.addAction(act_exit)
+
+            tray.setContextMenu(menu)
+            tray.activated.connect(self._on_tray_activated)
+            tray.show()
+            global _ACTIVE_TRAY_ICON
+            _ACTIVE_TRAY_ICON = tray
+            self._tray_menu = menu
+            self._tray_icon = tray
+        except Exception:
+            self._tray_icon = None
+
+    def _on_tray_activated(self, reason):
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
+            self._focus_window()
+
+    def _focus_window(self):
+        if self._win:
+            self._win.show()
+            self._win.raise_()
+            self._win.activateWindow()
+
+    def _cleanup_tray(self):
+        try:
+            if getattr(self, "_tray_icon", None) is not None:
+                self._tray_icon.hide()
+        except Exception:
+            pass
+
+    def _exit_from_tray(self):
+        self._cleanup_tray()
+        try:
+            self._app.quit()
+        except Exception:
+            pass
 
     def _get_saved_ui_mode(self) -> str:
         if API_FILE.exists():
@@ -1816,9 +1815,3 @@ class JarvisUI:
     def stop_speaking(self):
         if not self.muted:
             self.set_state("LISTENING")
-
-    def set_privacy_veil(self, enabled: bool, reason: str = ""):
-        self._win.set_privacy_veil(enabled, reason)
-
-    def dismiss_privacy_veil(self):
-        self._win._dismiss_privacy_veil()

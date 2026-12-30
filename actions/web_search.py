@@ -51,7 +51,9 @@ SEARCH_ENGINES = {
 
 def _get_api_key() -> str:
     try:
-        p = Path(__file__).resolve().parent.parent / "config" / "api_keys.json"
+        from core.app_paths import get_base_dir
+
+        p = get_base_dir() / "config" / "api_keys.json"
         if p.exists():
             return json.loads(p.read_text(encoding="utf-8")).get("gemini_api_key", "")
     except Exception:

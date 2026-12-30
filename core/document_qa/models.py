@@ -156,48 +156,27 @@ class QualityScorecard:
     retries_used: int = 0
 
     def compute_overall_score(self) -> float:
-        """Computes weighted composite score across all validation dimensions."""
-        weights = {
-            "factual_reliability": 0.20,
-            "source_integrity": 0.15,
-            "citation_accuracy": 0.15,
-            "technical_correctness": 0.15,
-            "mathematical_accuracy": 0.15,
-            "structural_completeness": 0.08,
-            "formatting_quality": 0.07,
-            "numerical_consistency": 0.05
-        }
-        composite = (
-            self.factual_reliability * weights["factual_reliability"] +
-            self.source_integrity * weights["source_integrity"] +
-            self.citation_accuracy * weights["citation_accuracy"] +
-            self.technical_correctness * weights["technical_correctness"] +
-            self.mathematical_accuracy * weights["mathematical_accuracy"] +
-            self.structural_completeness * weights["structural_completeness"] +
-            self.formatting_quality * weights["formatting_quality"] +
-            self.numerical_consistency * weights["numerical_consistency"]
+        """Computes weighted composite score across all validation dimensions via Rust."""
+        from core.rust_bridge import compute_qa_overall_score
+
+        self.overall_score = compute_qa_overall_score(
+            self.factual_reliability,
+            self.source_integrity,
+            self.citation_accuracy,
+            self.technical_correctness,
+            self.mathematical_accuracy,
+            self.structural_completeness,
+            self.formatting_quality,
+            self.numerical_consistency,
         )
-        self.overall_score = round(max(0.0, min(100.0, composite)), 1)
         return self.overall_score
 
     def determine_status(self, min_passing_score: float = 75.0) -> QAStatus:
-        """
-        Enforces HARD VALIDATION GATES:
-        A document scoring 95/100 but containing a fabricated source or mathematical failure
-        MUST NEVER receive VALIDATED status.
-        """
-        has_critical = any(i.severity == IssueSeverity.CRITICAL for i in self.issues)
-        has_high = any(i.severity == IssueSeverity.HIGH for i in self.issues)
+        """Enforces hard validation gates via Rust."""
+        from core.rust_bridge import determine_qa_status
 
-        if has_critical:
-            self.status = QAStatus.NEEDS_REVISION
-        elif has_high:
-            self.status = QAStatus.REQUIRES_USER_REVIEW
-        elif self.overall_score < min_passing_score:
-            self.status = QAStatus.NEEDS_REVISION
-        else:
-            self.status = QAStatus.VALIDATED
-
+        sevs = [i.severity.value for i in self.issues]
+        self.status = QAStatus(determine_qa_status(sevs, self.overall_score, min_passing_score))
         return self.status
 
     def can_deliver_as_validated(self) -> bool:
@@ -205,55 +184,30 @@ class QualityScorecard:
         return self.status == QAStatus.VALIDATED
 
     def to_markdown(self) -> str:
-        """Formats the scorecard into a publication-grade markdown summary."""
-        status_icons = {
-            QAStatus.VALIDATED: "🟢 VALIDATED",
-            QAStatus.REQUIRES_USER_REVIEW: "🟡 REQUIRES USER REVIEW",
-            QAStatus.NEEDS_REVISION: "🔴 NEEDS REVISION",
-            QAStatus.DRAFT: "⚪ DRAFT",
-            QAStatus.VALIDATION_IN_PROGRESS: "🔄 VALIDATION IN PROGRESS"
-        }
-        st_text = status_icons.get(self.status, str(self.status.value))
+        """Formats the scorecard into a publication-grade markdown summary via Rust."""
+        from core.rust_bridge import format_scorecard_markdown
 
-        md = [
-            f"### 🛡️ J.A.R.V.I.S. Autonomous Document Quality Scorecard",
-            f"**Document**: `{self.document_title}` | **Format**: `{self.file_format.upper()}` | **Category**: `{self.category.value.upper()}`",
-            f"**QA Verdict**: **{st_text}** | **Overall QA Score**: **{self.overall_score}/100**",
-            "",
-            "| Quality Assessment Dimension | Score | Status | Weight |",
-            "| :--- | :---: | :---: | :---: |",
-            f"| Factual Reliability | {self.factual_reliability:.1f}% | {'✓' if self.factual_reliability >= 80 else '⚠'} | 20% |",
-            f"| Source Integrity | {self.source_integrity:.1f}% | {'✓' if self.source_integrity >= 80 else '⚠'} | 15% |",
-            f"| Citation Accuracy | {self.citation_accuracy:.1f}% | {'✓' if self.citation_accuracy >= 80 else '⚠'} | 15% |",
-            f"| Technical Correctness | {self.technical_correctness:.1f}% | {'✓' if self.technical_correctness >= 80 else '⚠'} | 15% |",
-            f"| Mathematical & Data Accuracy | {self.mathematical_accuracy:.1f}% | {'✓' if self.mathematical_accuracy >= 80 else '⚠'} | 15% |",
-            f"| Structural Completeness | {self.structural_completeness:.1f}% | {'✓' if self.structural_completeness >= 80 else '⚠'} | 8% |",
-            f"| Formatting & Layout Integrity | {self.formatting_quality:.1f}% | {'✓' if self.formatting_quality >= 80 else '⚠'} | 7% |",
-            f"| Numerical Consistency | {self.numerical_consistency:.1f}% | {'✓' if self.numerical_consistency >= 80 else '⚠'} | 5% |",
-            ""
+        issue_tuples = [
+            (i.severity.value, i.code, i.section, i.message, i.suggestion)
+            for i in self.issues
         ]
-
-        if self.issues:
-            md.append("#### 📋 Detected Issues & Verification Flags:")
-            for issue in self.issues[:8]:
-                badge = {
-                    IssueSeverity.CRITICAL: "🚨 [CRITICAL]",
-                    IssueSeverity.HIGH: "⚠️ [HIGH]",
-                    IssueSeverity.MEDIUM: "⚡ [MEDIUM]",
-                    IssueSeverity.LOW: "ℹ️ [LOW]"
-                }.get(issue.severity, "[ISSUE]")
-                loc = f" in `{issue.section}`" if issue.section else ""
-                md.append(f"- **{badge}** {issue.code}{loc}: {issue.message}")
-                if issue.suggestion:
-                    md.append(f"  *Resolution: {issue.suggestion}*")
-            if len(self.issues) > 8:
-                md.append(f"- *...and {len(self.issues) - 8} more minor items recorded in audit log.*")
-            md.append("")
-
-        if self.summary:
-            md.append(f"> **Auditor Summary**: {self.summary}")
-
-        return "\n".join(md)
+        return format_scorecard_markdown(
+            self.document_title,
+            self.file_format,
+            self.category.value,
+            self.status.value,
+            self.overall_score,
+            self.factual_reliability,
+            self.source_integrity,
+            self.citation_accuracy,
+            self.technical_correctness,
+            self.mathematical_accuracy,
+            self.structural_completeness,
+            self.formatting_quality,
+            self.numerical_consistency,
+            issue_tuples,
+            self.summary,
+        )
 
     def to_dict(self) -> Dict[str, Any]:
         return {

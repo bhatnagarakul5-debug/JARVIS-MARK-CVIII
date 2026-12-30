@@ -7,7 +7,8 @@ import traceback
 import re
 
 def get_base_dir():
-    return Path(__file__).resolve().parent.parent
+    from core.app_paths import get_base_dir as _get_base_dir
+    return _get_base_dir()
 
 # Module-level state
 active_timers = {}

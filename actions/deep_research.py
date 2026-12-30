@@ -22,7 +22,9 @@ import requests
 from bs4 import BeautifulSoup
 from core.ai_client import generate_text_with_retry, get_api_key as _get_api_key
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 
 COMMON_HEADERS = {
     "User-Agent": "JarvisAcademicAI/2.0 (Windows NT 10.0; Win64; x64; contact: akul@jarvis.ai)",

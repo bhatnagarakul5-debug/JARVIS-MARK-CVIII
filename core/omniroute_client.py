@@ -8,7 +8,9 @@ import json
 import requests
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 
 OMNIROUTE_URL = "http://localhost:20128/v1/chat/completions"

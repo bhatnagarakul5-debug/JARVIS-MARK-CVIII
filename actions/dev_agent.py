@@ -17,10 +17,10 @@ def print(*args, **kwargs):  # noqa: A001 — console-safe logging (emoji on cp1
             pass
 
 
+from core.app_paths import get_base_dir as _app_base_dir, get_python_executable
+
 def get_base_dir():
-    if getattr(sys, "frozen", False):
-        return Path(sys.executable).parent
-    return Path(__file__).resolve().parent.parent
+    return _app_base_dir()
 
 
 BASE_DIR         = get_base_dir()
@@ -261,7 +261,7 @@ def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
     for dep in dependencies:
         pkg_name = re.split(r"[>=<!]", dep)[0].strip()
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "show", pkg_name],
+            [get_python_executable(), "-m", "pip", "show", pkg_name],
             capture_output=True, text=True
         )
         if result.returncode != 0:
@@ -275,7 +275,7 @@ def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
     print(f"[DevAgent] 📦 Installing: {to_install}")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "install"] + to_install,
+            [get_python_executable(), "-m", "pip", "install"] + to_install,
             capture_output=True, text=True,
             encoding="utf-8", errors="replace",
             timeout=120, cwd=str(project_dir)
@@ -319,7 +319,7 @@ def _run_project(run_command: str, project_dir: Path, timeout: int = 30) -> str:
     try:
         parts = run_command.split()
         if parts[0].lower() == "python":
-            parts[0] = sys.executable
+            parts[0] = get_python_executable()
 
         result = subprocess.run(
             parts,
@@ -360,7 +360,7 @@ def _try_auto_install(error_output: str, project_dir: Path) -> bool:
     print(f"[DevAgent] 🔧 Auto-installing missing package: {pkg}")
     try:
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", pkg],
+            [get_python_executable(), "-m", "pip", "install", pkg],
             capture_output=True, text=True,
             encoding="utf-8", errors="replace",
             timeout=60, cwd=str(project_dir)

@@ -20,7 +20,9 @@ from google import genai
 from google.genai import types
 from core.ai_client import generate_text_with_retry
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 COLLEGE_ATTACHMENTS_DIR = BASE_DIR / "downloads" / "college_materials"
 COLLEGE_ATTACHMENTS_DIR.mkdir(parents=True, exist_ok=True)

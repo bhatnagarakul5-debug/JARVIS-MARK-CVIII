@@ -3,7 +3,8 @@ import os
 from pathlib import Path
 
 def get_base_dir():
-    return Path(__file__).resolve().parent.parent
+    from core.app_paths import get_base_dir as _get_base_dir
+    return _get_base_dir()
 
 def get_api_key():
     key_file = get_base_dir() / 'config' / 'api_keys.json'

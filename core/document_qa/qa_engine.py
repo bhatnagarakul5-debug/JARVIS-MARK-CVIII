@@ -13,7 +13,10 @@ from core.document_qa.models import (
 )
 from core.document_qa.config import get_qa_config
 from core.document_qa.evidence_registry import EvidenceRegistry
-from core.rust_bridge import ClaimVerifier, MathValidator, CitationEngine
+from core.rust_bridge import (
+    ClaimVerifier, MathValidator, CitationEngine,
+    compute_qa_dimension_score, build_qa_verdict_summary, build_correction_directives,
+)
 from core.document_qa.post_render_inspectors import (
     DocxQualityInspector, PdfQualityInspector, XlsxQualityInspector,
     PptxQualityInspector, HtmlQualityInspector, MarkdownQualityInspector
@@ -59,15 +62,13 @@ class DocumentQAEngine:
         # 1. Source & Evidence Integrity
         source_issues = self.evidence_registry.audit_sources()
         all_issues.extend(source_issues)
-        s_deduct = sum(25 if i.severity == IssueSeverity.CRITICAL else 15 if i.severity == IssueSeverity.HIGH else 5 for i in source_issues)
-        scorecard.source_integrity = max(0.0, 100.0 - s_deduct)
+        scorecard.source_integrity = compute_qa_dimension_score([i.severity.value for i in source_issues], 25, 15, 5)
 
         # 2. Claim-Level Fact Verification
         self.claim_verifier.extract_and_classify_claims(content)
         claim_issues = self.claim_verifier.audit_claims()
         all_issues.extend(claim_issues)
-        c_deduct = sum(25 if i.severity == IssueSeverity.CRITICAL else 12 if i.severity == IssueSeverity.HIGH else 4 for i in claim_issues)
-        scorecard.factual_reliability = max(0.0, 100.0 - c_deduct)
+        scorecard.factual_reliability = compute_qa_dimension_score([i.severity.value for i in claim_issues], 25, 12, 4)
         scorecard.claims = self.claim_verifier.claims
 
         # 3. Mathematical & Computational Validation
@@ -75,16 +76,14 @@ class DocumentQAEngine:
         if tables:
             math_issues.extend(self.math_validator.validate_table_totals(tables))
         all_issues.extend(math_issues)
-        m_deduct = sum(30 if i.severity == IssueSeverity.CRITICAL else 15 if i.severity == IssueSeverity.HIGH else 5 for i in math_issues)
-        scorecard.mathematical_accuracy = max(0.0, 100.0 - m_deduct)
+        scorecard.mathematical_accuracy = compute_qa_dimension_score([i.severity.value for i in math_issues], 30, 15, 5)
 
         # 4. Citation & Bibliography Verification
         cat_profile = self.config.get("category_profiles", {}).get(category.value, {})
         if cat_profile.get("require_citations", False) or "references" in content.lower():
             cit_issues, _ = self.citation_engine.audit_document_citations(content)
             all_issues.extend(cit_issues)
-            cit_deduct = sum(25 if i.severity == IssueSeverity.CRITICAL else 15 if i.severity == IssueSeverity.HIGH else 6 for i in cit_issues)
-            scorecard.citation_accuracy = max(0.0, 100.0 - cit_deduct)
+            scorecard.citation_accuracy = compute_qa_dimension_score([i.severity.value for i in cit_issues], 25, 15, 6)
         else:
             scorecard.citation_accuracy = 100.0
 
@@ -107,8 +106,7 @@ class DocumentQAEngine:
                 format_issues = MarkdownQualityInspector.inspect(file_path)
 
         all_issues.extend(format_issues)
-        f_deduct = sum(25 if i.severity == IssueSeverity.CRITICAL else 12 if i.severity == IssueSeverity.HIGH else 4 for i in format_issues)
-        scorecard.formatting_quality = max(0.0, 100.0 - f_deduct)
+        scorecard.formatting_quality = compute_qa_dimension_score([i.severity.value for i in format_issues], 25, 12, 4)
 
         # Structural completeness
         sec_count = len(sections) if sections else (content.count("\n# ") + content.count("\n## ") + 1)
@@ -131,38 +129,27 @@ class DocumentQAEngine:
         # Build summary
         crit_count = sum(1 for i in all_issues if i.severity == IssueSeverity.CRITICAL)
         high_count = sum(1 for i in all_issues if i.severity == IssueSeverity.HIGH)
-        if scorecard.status == QAStatus.VALIDATED:
-            scorecard.summary = f"All {len(scorecard.claims)} claims, citations, and mathematical formulas verified with zero blocking flaws. Document conforms to {category.value.upper()} standards."
-        elif crit_count > 0:
-            scorecard.summary = f"Delivery blocked: Detected {crit_count} CRITICAL integrity flaw(s) (e.g. arithmetic discrepancy or citation failure)."
-        elif high_count > 0:
-            scorecard.summary = f"Review required: Found {high_count} HIGH severity verification item(s)."
-        else:
-            scorecard.summary = f"Document scored {scorecard.overall_score}/100, which is below the category threshold of {min_pass}."
+        scorecard.summary = build_qa_verdict_summary(
+            len(scorecard.claims), category.value, scorecard.status.value, crit_count, high_count, scorecard.overall_score, min_pass
+        )
 
         self._save_audit_log(scorecard)
         return scorecard
 
     def generate_correction_instructions(self, scorecard: QualityScorecard) -> List[str]:
-        """
-        Formulates targeted, actionable correction directives for CRITICAL and HIGH severity issues
-        so the generation engine can perform surgical corrections without full regeneration.
-        """
-        directives: List[str] = []
-        for issue in scorecard.issues:
-            if issue.severity in (IssueSeverity.CRITICAL, IssueSeverity.HIGH):
-                directive = f"- [{issue.code}] in {issue.section or 'Document'}: {issue.message}"
-                if issue.suggestion:
-                    directive += f" -> Required Fix: {issue.suggestion}"
-                directives.append(directive)
-        return directives
+        """Formulates targeted correction directives via Rust."""
+        return build_correction_directives(
+            [(i.severity.value, i.code, i.section, i.message, i.suggestion) for i in scorecard.issues]
+        )
 
     def _save_audit_log(self, scorecard: QualityScorecard):
         """Persists audit scorecard to disk."""
         if not self.config.get("log_audit_trail", True):
             return
         try:
-            log_dir = Path(__file__).resolve().parent.parent.parent / self.config.get("audit_log_dir", "memory/document_qa_logs")
+            import sys
+            base_root = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent.parent
+            log_dir = base_root / self.config.get("audit_log_dir", "memory/document_qa_logs")
             log_dir.mkdir(parents=True, exist_ok=True)
             slug = "".join(c if c.isalnum() else "_" for c in scorecard.document_title[:24]).strip("_")
             ts = datetime.now().strftime("%Y%m%d_%H%M%S")

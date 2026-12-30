@@ -28,7 +28,9 @@ from pathlib import Path
 from datetime import datetime
 from typing import Optional, Tuple, Dict, Any
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from core.app_paths import get_base_dir
+
+BASE_DIR = get_base_dir()
 ACTIONS_DIR = BASE_DIR / "actions"
 BACKUP_DIR = BASE_DIR / ".backups"
 KNOWLEDGE_DIR = BASE_DIR / "memory" / "knowledge"
@@ -39,8 +41,8 @@ HEAL_LOG = BASE_DIR / "memory" / "self_heal.log"
 
 # Modules that guard security, credentials, or file-system boundaries are NEVER auto-patched.
 HEAL_PROTECTED = {
-    "self_edit", "security_shield", "remote_bridge", "anti_shoulder_surfer",
-    "file_controller", "security_footage", "send_message", "whatsapp_reader",
+    "self_edit", "remote_bridge",
+    "file_controller", "send_message", "whatsapp_reader",
     "email_compose", "make_call", "call_manager", "server_security",
     "rust_bridge", "skills_engine", "self_evolution",
 }

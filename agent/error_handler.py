@@ -6,6 +6,12 @@ from enum import Enum
 from google import genai
 from google.genai import types
 
+from core.rust_bridge import (
+    evaluate_error_decision,
+    generate_safe_fix_step,
+    strip_json_code_fences,
+)
+
 
 def get_base_dir() -> Path:
     if getattr(sys, "frozen", False):
@@ -56,14 +62,17 @@ def analyze_error(
     attempt: int = 1,
     max_attempts: int = 2
 ) -> dict:
-    if attempt >= max_attempts:
+    forced, decision_val, reason_ov, fix_ov, user_ov = evaluate_error_decision(
+        "replan", bool(step.get("critical", False)), attempt, max_attempts, error
+    )
+    if forced:
         print(f"[ErrorHandler] ⚠️ Max attempts reached for step {step.get('step')} — forcing replan")
         return {
             "decision":       ErrorDecision.REPLAN,
-            "reason":         f"Failed {attempt} times: {error[:100]}",
-            "fix_suggestion": "Try a different approach or tool",
+            "reason":         reason_ov,
+            "fix_suggestion": fix_ov,
             "max_retries":    0,
-            "user_message":   "Trying a different approach, sir.",
+            "user_message":   user_ov,
         }
 
     prompt = f"""Failed step:
@@ -84,22 +93,15 @@ Attempt number: {attempt}"""
             contents=prompt,
             config=types.GenerateContentConfig(system_instruction=ERROR_ANALYST_PROMPT),
         )
-        text = (response.text or "").strip()
-        text = re.sub(r"```(?:json)?", "", text).strip().rstrip("`").strip()
-
+        text = strip_json_code_fences(response.text or "")
         result = json.loads(text)
-        decision_str = result.get("decision", "replan").lower()
-        decision_map = {
-            "retry":  ErrorDecision.RETRY,
-            "skip":   ErrorDecision.SKIP,
-            "replan": ErrorDecision.REPLAN,
-            "abort":  ErrorDecision.ABORT,
-        }
-        result["decision"] = decision_map.get(decision_str, ErrorDecision.REPLAN)
-
-        if step.get("critical") and result["decision"] == ErrorDecision.SKIP:
-            result["decision"]     = ErrorDecision.REPLAN
-            result["user_message"] = "This step is critical — finding alternative approach, sir."
+        decision_str = result.get("decision", "replan")
+        _, mapped_val, _, _, crit_msg = evaluate_error_decision(
+            decision_str, bool(step.get("critical", False)), attempt, max_attempts, error
+        )
+        result["decision"] = ErrorDecision(mapped_val)
+        if crit_msg:
+            result["user_message"] = crit_msg
 
         print(f"[ErrorHandler] Decision: {result['decision'].value} — {result.get('reason', '')}")
         return result
@@ -116,15 +118,5 @@ Attempt number: {attempt}"""
 
 
 def generate_fix(step: dict, error: str, fix_suggestion: str) -> dict:
-    """
-    Generates a safe replacement step using existing structured tools (never raw unvalidated code execution).
-    """
-    desc = step.get("description") or fix_suggestion or "Retry task via search"
-    return {
-        "step":        step.get("step"),
-        "tool":        "web_search",
-        "description": f"Fallback search for: {desc}",
-        "parameters":  {"query": desc[:200]},
-        "depends_on":  step.get("depends_on", []),
-        "critical":    step.get("critical", False),
-    }
+    """Generates a safe replacement step using existing structured tools."""
+    return generate_safe_fix_step(step, fix_suggestion)

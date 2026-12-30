@@ -214,6 +214,50 @@ def _execute_screen_action(action_spec: dict, active_title: str) -> str:
     return ""
 
 
+def read_screen_text_locally() -> dict:
+    """
+    Captures the active screen to a temporary local image, reads all text locally via
+    Windows WinRT OcrEngine inside Rust (`run_windows_local_ocr`), scrubs secrets/passwords,
+    and deletes the temp image. Zero pixels leave the PC.
+    """
+    import tempfile
+    from core.rust_bridge import is_sensitive_ui_target, run_windows_local_ocr
+
+    active_title = _get_active_window_title()
+    sens, reason = is_sensitive_ui_target("", active_title)
+    if sens:
+        return {
+            "ok": False,
+            "window": active_title,
+            "text": "",
+            "has_secret_field": True,
+            "redacted_count": 1,
+            "message": f"Privacy Shield: {reason} ('{active_title}'). Screen text not extracted.",
+        }
+
+    img_bytes, saved_path = capture_screenshot(save_to_disk=False)
+    tmp_file = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tf:
+            tf.write(img_bytes)
+            tmp_file = Path(tf.name)
+        ok, text, has_secret, redacted_count = run_windows_local_ocr(tmp_file)
+        return {
+            "ok": ok,
+            "window": active_title,
+            "text": text,
+            "has_secret_field": has_secret,
+            "redacted_count": redacted_count,
+            "message": "Local Windows OCR completed (zero cloud upload)." if ok else text,
+        }
+    finally:
+        if tmp_file and tmp_file.exists():
+            try:
+                tmp_file.unlink()
+            except Exception:
+                pass
+
+
 def analyze_image_with_commentary(
     image_bytes: bytes,
     user_prompt: str,
@@ -225,8 +269,17 @@ def analyze_image_with_commentary(
     Uses Gemini 2.5 Flash Vision to inspect the captured picture/screen, deliver sharp, witty,
     natural commentary, and optionally execute direct edits/actions on what is visible on screen.
     """
-    client = genai.Client(api_key=_get_api_key())
     active_title = _get_active_window_title() if source_type == "screen" else "Webcam"
+    if source_type == "screen":
+        from core.rust_bridge import is_sensitive_ui_target
+
+        sens, reason = is_sensitive_ui_target("", active_title)
+        if sens:
+            return (
+                f"Privacy Shield blocked cloud upload: {reason} ('{active_title}'). "
+                "Sensitive password or banking screens stay strictly offline."
+            )
+    client = genai.Client(api_key=_get_api_key())
 
     p_low = (user_prompt or "").lower()
     wants_action = act_on_screen or (
@@ -316,6 +369,21 @@ def screen_process(
     ).strip()
     raw_angle = (params.get("angle") or "").lower().strip()
     act_flag = bool(params.get("act", False) or params.get("act_on_screen", False))
+    local_only = bool(params.get("local_only", False)) or any(
+        k in user_text.lower() for k in ("read screen locally", "offline ocr", "local ocr", "read text on screen locally")
+    )
+
+    if local_only:
+        ocr_res = read_screen_text_locally()
+        if ocr_res.get("ok"):
+            note = (
+                f" ({ocr_res['redacted_count']} secret item(s) masked locally)"
+                if ocr_res.get("redacted_count")
+                else ""
+            )
+            txt = ocr_res.get("text") or "(No readable text detected on screen)"
+            return f"[Local Windows OCR — '{ocr_res.get('window', '')}'{note}]\n{txt[:2500]}"
+        return ocr_res.get("message", "Local Windows OCR unavailable.")
 
     t_low = user_text.lower()
     camera_keywords = (

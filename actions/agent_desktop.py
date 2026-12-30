@@ -319,6 +319,34 @@ def agent_desktop_control(parameters: Dict[str, Any], player=None) -> str:
         player.write_log(f"DESKTOP: agent-desktop -> {action} target='{target}' app='{app}'")
 
     try:
+        from core.rust_bridge import (
+            batch_parse_pilot_script,
+            classify_pilot_command_risk,
+            format_ui_controls_compact,
+            pilot_arm_panic_brake,
+            pilot_check_panic_brake,
+            pilot_disarm_panic_brake,
+        )
+
+        # Rust Double-Esc / Mouse-Wiggle Panic Brake check before active UI piloting
+        if action in ("click", "press_element", "type", "write", "fill", "press", "key", "hotkey", "use_app", "pilot", "open_and_do", "control_app", "pilot_script"):
+            tripped, reason = pilot_check_panic_brake()
+            if tripped:
+                pilot_disarm_panic_brake()
+                return f"PILOT ABORTED: Rust emergency panic brake triggered ({reason})."
+
+        # Rust password-box / banking block + risky-click confirmation gate
+        if action in ("click", "press_element", "type", "write", "fill"):
+            risk_level, risk_reason = classify_pilot_command_risk(
+                "type" if action in ("type", "write", "fill") else "click",
+                target,
+                app,
+            )
+            if risk_level == "BLOCKED":
+                return f"SECURITY BLOCK: {risk_reason}. Refusing to interact with sensitive field."
+            if risk_level == "CONFIRM" and not bool(params.get("confirmed", False)):
+                return f"CONFIRMATION REQUIRED: {risk_reason}. Re-run with confirmed=true after user approval."
+
         # 1. Status / Diagnostics
         if action in ("status", "health"):
             res = ad.status()
@@ -546,8 +574,83 @@ def agent_desktop_control(parameters: Dict[str, Any], player=None) -> str:
                 return f"Scrolled {direction} by {amount}."
             return f"Scroll failed: {res.get('error', {}).get('message')}"
 
+        # 11. Rust-Compacted Password-Stripped UI Control List (ideal for small local models & Pilot)
+        elif action in ("compact_snapshot", "pilot_controls"):
+            res = ad.snapshot(app=app or None, compact=True, interactive_only=True)
+            if not res.get("ok"):
+                err = res.get("error", {})
+                return f"Compact snapshot failed: {err.get('code')} — {err.get('message')}"
+            raw_data = res.get("data", {})
+            raw_els = raw_data.get("elements", raw_data.get("nodes", [])) if isinstance(raw_data, dict) else (raw_data if isinstance(raw_data, list) else [])
+            tuples = [
+                (
+                    str(e.get("ref_id") or e.get("ref") or ""),
+                    str(e.get("role") or "control"),
+                    str(e.get("name") or e.get("title") or ""),
+                )
+                for e in raw_els
+                if isinstance(e, dict)
+            ]
+            compact_txt, hidden_cnt = format_ui_controls_compact(
+                tuples, window_title=app or "", max_items=int(params.get("max_items", 40))
+            )
+            note = f" ({hidden_cnt} sensitive field(s) masked by Rust shield)" if hidden_cnt else ""
+            return f"Compact Controls{note}:\n{compact_txt or '(none)'}"
+
+        # 12. Streaming One-Line-Per-Command Rust Pilot Script Runner
+        elif action == "pilot_script":
+            script = str(params.get("script") or text or "")
+            cmds = batch_parse_pilot_script(script)
+            if not cmds:
+                return "No valid Pilot commands provided."
+            pilot_arm_panic_brake()
+            executed = []
+            try:
+                for idx, cmd in enumerate(cmds, 1):
+                    tripped, reason = pilot_check_panic_brake()
+                    if tripped:
+                        executed.append(f"ABORTED at step {idx}: panic brake ({reason})")
+                        break
+                    op = cmd.get("op", "unknown")
+                    tgt = cmd.get("target", "")
+                    risk_level, risk_reason = classify_pilot_command_risk(op, tgt, app)
+                    if risk_level == "BLOCKED":
+                        executed.append(f"BLOCKED step {idx}: {risk_reason}")
+                        break
+                    if risk_level == "CONFIRM" and not bool(params.get("confirmed", False)):
+                        executed.append(f"PAUSED step {idx} for approval: {risk_reason}")
+                        break
+                    if op == "done":
+                        executed.append(f"Step {idx}: Done")
+                        break
+                    elif op == "ask":
+                        executed.append(f"ASK step {idx}: {cmd.get('question', 'Confirm?')}")
+                        break
+                    elif op == "wait":
+                        import time
+                        time.sleep(float(cmd.get("seconds", "1.0")))
+                        executed.append(f"Step {idx}: waited {cmd.get('seconds')}s")
+                    elif op in ("click", "double_click", "right_click"):
+                        sub = agent_desktop_control({"action": "click", "target": tgt, "app": app, "confirmed": True}, player=player)
+                        executed.append(f"Step {idx}: {sub}")
+                    elif op == "type":
+                        sub = agent_desktop_control({"action": "type", "target": tgt, "text": cmd.get("text", ""), "app": app, "confirmed": True}, player=player)
+                        executed.append(f"Step {idx}: {sub}")
+                    elif op == "press":
+                        sub = agent_desktop_control({"action": "press", "target": tgt, "app": app}, player=player)
+                        executed.append(f"Step {idx}: {sub}")
+                    elif op == "scroll":
+                        sub = agent_desktop_control({"action": "scroll", "direction": cmd.get("direction", "down"), "amount": int(cmd.get("amount", "3"))}, player=player)
+                        executed.append(f"Step {idx}: {sub}")
+                    elif op in ("open", "focus"):
+                        sub = agent_desktop_control({"action": "launch" if op == "open" else "focus", "target": tgt}, player=player)
+                        executed.append(f"Step {idx}: {sub}")
+            finally:
+                pilot_disarm_panic_brake()
+            return "\n".join(executed)
+
         else:
-            return f"Unknown agent-desktop action: '{action}'. Available: status, snapshot, find, click, type, press, focus_window, launch, scroll, list_apps, list_windows."
+            return f"Unknown agent-desktop action: '{action}'. Available: status, snapshot, compact_snapshot, find, click, type, press, focus_window, launch, scroll, pilot_script, list_apps, list_windows."
 
     except Exception as e:
         return f"agent_desktop_control error: {e}"

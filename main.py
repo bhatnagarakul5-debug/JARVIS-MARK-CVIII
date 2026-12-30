@@ -18,7 +18,7 @@ from pathlib import Path
 
 
 
-# Immediately hide any console/cmd window on Windows startup & ensure safe stdout/stderr for pythonw.exe
+# Immediately hide any console/cmd window on Windows startup & ensure safe stdout/stderr for pythonw.exe / frozen GUI
 
 try:
 
@@ -31,6 +31,40 @@ try:
         if _hwnd:
 
             ctypes.windll.user32.ShowWindow(_hwnd, 0)  # SW_HIDE = 0
+
+    if getattr(sys, "frozen", False):
+
+        _frozen_root = os.path.dirname(os.path.abspath(sys.executable))
+
+        os.chdir(_frozen_root)
+
+        if sys.stdout is None or sys.stderr is None:
+
+            _log_dir = os.path.join(_frozen_root, "memory")
+
+            os.makedirs(_log_dir, exist_ok=True)
+
+            _log_stream = open(
+
+                os.path.join(_log_dir, "jarvis_app.log"),
+
+                "a",
+
+                encoding="utf-8",
+
+                errors="replace",
+
+                buffering=1,
+
+            )
+
+            if sys.stdout is None:
+
+                sys.stdout = _log_stream
+
+            if sys.stderr is None:
+
+                sys.stderr = _log_stream
 
     if sys.stdout is None:
 
@@ -165,7 +199,6 @@ camera_control               = _lazy_fn("actions.camera_system", "camera_control
 davinci_control              = _lazy_fn("actions.davinci_control", "davinci_control")
 auto_edit_video              = _lazy_fn("actions.auto_video_editor", "auto_edit_video")
 davinci_advanced_control     = _lazy_fn("actions.davinci_advanced", "davinci_advanced_control")
-security_shield_control      = _lazy_fn("actions.security_shield", "security_shield_control")
 remote_bridge_control        = _lazy_fn("actions.remote_bridge", "remote_bridge_control")
 read_whatsapp_messages       = _lazy_fn("actions.whatsapp_reader", "read_whatsapp_messages")
 antigravity_coder            = _lazy_fn("actions.antigravity_coder", "antigravity_coder")
@@ -177,8 +210,6 @@ exam_companion               = _lazy_fn("actions.exam_companion", "exam_companio
 deep_research                = _lazy_fn("actions.deep_research", "deep_research")
 college_hub                  = _lazy_fn("actions.college_hub", "college_hub")
 presentation_designer        = _lazy_fn("actions.presentation_designer", "presentation_designer")
-anti_shoulder_surfer_tool    = _lazy_fn("actions.anti_shoulder_surfer", "anti_shoulder_surfer_tool")
-get_anti_shoulder_surfer     = _lazy_fn("actions.anti_shoulder_surfer", "get_anti_shoulder_surfer")
 
 
 
@@ -186,11 +217,9 @@ get_anti_shoulder_surfer     = _lazy_fn("actions.anti_shoulder_surfer", "get_ant
 
 def get_base_dir():
 
-    if getattr(sys, "frozen", False):
+    from core.app_paths import get_base_dir as _app_get_base_dir
 
-        return Path(sys.executable).parent
-
-    return Path(__file__).resolve().parent
+    return _app_get_base_dir()
 
 
 
@@ -1962,54 +1991,6 @@ TOOL_DECLARATIONS = [
 
     {
 
-        "name": "security_shield",
-
-        "description": "Stark Cyber Security Shield. Locks Windows on intruder detection, sends snapshot alerts, performs local network scans, and accesses security footage.",
-
-        "parameters": {
-
-            "type": "OBJECT",
-
-            "properties": {
-
-                "action": {"type": "STRING", "description": "lock | scan_network | intruder_check | footage"},
-
-                "target": {"type": "STRING", "description": "Target intruder or IP"}
-
-            },
-
-            "required": []
-
-        }
-
-    },
-
-    {
-
-        "name": "security_footage",
-
-        "description": "Takes security camera footage (or workstation screen) and analyzes the visual feed with Gemini Multimodal Vision to deliver witty, serious, or fun commentary on what is seen. Use whenever user asks to check security cameras, see what the camera sees, take security footage, or pass comments on the room/surroundings.",
-
-        "parameters": {
-
-            "type": "OBJECT",
-
-            "properties": {
-
-                "source": {"type": "STRING", "description": "camera | screen | auto (default: auto)"},
-
-                "mode": {"type": "STRING", "description": "auto | witty | serious | fun (default: auto)"}
-
-            },
-
-            "required": []
-
-        }
-
-    },
-
-    {
-
         "name": "voice_macros",
 
         "description": "Executes workstation environment routines (Editing Mode, Coding Mode, Gaming Mode) with Spotify Liked Songs playlist launch.",
@@ -3056,44 +3037,6 @@ TOOL_DECLARATIONS = [
 
     },
 
-    {
-
-        "name": "anti_shoulder_surfer",
-
-        "description": (
-
-            "Controls the Sentry Vision Privacy Shield & Anti-Shoulder Surfer. "
-
-            "Periodically checks webcam in public spaces to detect onlookers peering at the user's screen. "
-
-            "If an onlooker or unrecognized presence is detected behind the workstation, it engages a privacy veil "
-
-            "over the desktop interface and blurs sensitive academic, email, and conversation cards until the perimeter is clear."
-
-        ),
-
-        "parameters": {
-
-            "type": "OBJECT",
-
-            "properties": {
-
-                "action": {
-
-                    "type": "STRING",
-
-                    "description": "enable | disable | dismiss | status"
-
-                }
-
-            },
-
-            "required": ["action"]
-
-        }
-
-    },
-
 ]
 
 
@@ -3376,39 +3319,61 @@ class JarvisLive:
 
             return
 
+        # 2a. Phase-10 Instant Zero-LLM Rust OS Commands & Panic Brake Stop
 
+        try:
 
-        # 2b. Check for Anti-Shoulder Surfer Commands
+            from core.rust_bridge import dispatch_instant_rust_command
 
-        if any(kw in cmd_low for kw in ["enable anti-shoulder surfer", "activate anti-shoulder surfer", "start anti-shoulder surfer", "turn on anti-shoulder surfer", "enable privacy veil"]):
+            _matched_fast, _fast_id, _fast_msg = dispatch_instant_rust_command(cmd_clean)
 
-            res = get_anti_shoulder_surfer().start_sentry(player=self.ui, speak=self.speak)
+            if _matched_fast:
 
-            self.ui.push_notification(res, "info")
+                self.ui.write_log(f"RUST-CMD: {_fast_msg}")
 
-            self.speak(res)
+                self.speak(_fast_msg.replace("[RUST INSTANT] ", ""))
+
+                return
+
+        except Exception:
+
+            pass
+
+        if cmd_low in ("learn my voice", "enroll my voice", "setup voice id"):
+
+            try:
+
+                from core.voice_id import get_voice_id
+
+                self.ui.write_log("VOICE-ID: Recording 3 short voice clips locally...")
+
+                ok, msg = get_voice_id().enroll_from_microphone(num_clips=3, clip_seconds=2.0)
+
+                self.ui.write_log(f"VOICE-ID: {msg}")
+
+                self.speak(msg)
+
+            except Exception as _ve:
+
+                self.ui.write_log(f"VOICE-ID ERR: {_ve}")
 
             return
 
+        if cmd_low in ("forget my voice", "disable voice id", "reset voice id"):
 
+            try:
 
-        if any(kw in cmd_low for kw in ["disable anti-shoulder surfer", "deactivate anti-shoulder surfer", "stop anti-shoulder surfer", "turn off anti-shoulder surfer", "disable privacy veil"]):
+                from core.voice_id import get_voice_id
 
-            res = get_anti_shoulder_surfer().stop_sentry(player=self.ui)
+                msg = get_voice_id().forget()
 
-            self.ui.push_notification(res, "info")
+                self.ui.write_log(f"VOICE-ID: {msg}")
 
-            self.speak(res)
+                self.speak(msg)
 
-            return
+            except Exception as _ve:
 
-
-
-        if any(kw in cmd_low for kw in ["dismiss privacy veil", "dismiss veil", "clear privacy veil", "clear veil"]):
-
-            res = get_anti_shoulder_surfer().dismiss_veil()
-
-            self.speak("Privacy veil dismissed, sir.")
+                self.ui.write_log(f"VOICE-ID ERR: {_ve}")
 
             return
 
@@ -3572,11 +3537,23 @@ class JarvisLive:
 
             return
 
+        clean_spoken = text
+
+        try:
+
+            from core.rust_bridge import prepare_text_for_speech
+
+            clean_spoken = prepare_text_for_speech(text) or text
+
+        except Exception:
+
+            pass
+
         asyncio.run_coroutine_threadsafe(
 
             self.session.send_client_content(
 
-                turns={"parts": [{"text": text}]},
+                turns={"parts": [{"text": clean_spoken}]},
 
                 turn_complete=True
 
@@ -3594,7 +3571,17 @@ class JarvisLive:
 
         self.ui.write_log(f"ERR: {tool_name} — {short}")
 
-        self.speak(f"Sir, {tool_name} encountered an error. {short}")
+        try:
+
+            from core.rust_bridge import format_spoken_tool_error
+
+            spoken = format_spoken_tool_error(tool_name, short, getattr(self, "_address_style", "sir"))
+
+        except Exception:
+
+            spoken = f"Hit a snag with that tool, sir. Want me to try another way?"
+
+        self.speak(spoken)
 
 
 
@@ -3618,6 +3605,10 @@ class JarvisLive:
 
         voice_name = "Charon"
 
+        addr = "sir"
+
+        personality = "classic_jarvis"
+
         settings_ctx = ""
 
         try:
@@ -3636,7 +3627,9 @@ class JarvisLive:
 
                 addr = settings.get("address_style", "sir")
 
-                personality = settings.get("personality", "professional")
+                personality = settings.get("personality", "classic_jarvis")
+
+                self._address_style = addr
 
                 settings_ctx = (
 
@@ -3647,6 +3640,8 @@ class JarvisLive:
                     f"Address them as: {addr}\n"
 
                     f"Personality mode: {personality}\n"
+
+                    f"Language: {settings.get('language', 'english')}\n"
 
                     f"Default browser: {settings.get('default_browser', 'chrome')}\n\n"
 
@@ -3680,9 +3675,25 @@ class JarvisLive:
 
         reaction_ctx = get_human_reactions_engine().get_prompt_directives()
 
+        speech_coach_ctx = ""
+
+        try:
+
+            from core.rust_bridge import build_speech_training_block
+
+            speech_coach_ctx = build_speech_training_block(addr, personality)
+
+        except Exception:
+
+            pass
+
 
 
         parts = [time_ctx]
+
+        if speech_coach_ctx:
+
+            parts.append(speech_coach_ctx)
 
         if persona_ctx:
 
@@ -4326,24 +4337,6 @@ class JarvisLive:
 
 
 
-            elif name == "security_shield":
-
-                r = await loop.run_in_executor(None, lambda: security_shield_control(parameters=args, player=self.ui))
-
-                result = r or "Security shield action complete."
-
-
-
-            elif name == "security_footage":
-
-                from actions.security_footage import capture_security_footage
-
-                r = await loop.run_in_executor(None, lambda: capture_security_footage(parameters=args, player=self.ui))
-
-                result = r or "Security footage analyzed."
-
-
-
             elif name == "human_reaction":
 
                 r = await loop.run_in_executor(None, lambda: handle_human_reaction_tool(args, player=self.ui))
@@ -4397,20 +4390,6 @@ class JarvisLive:
                 r = await loop.run_in_executor(None, lambda: presentation_designer(parameters=args, player=self.ui))
 
                 result = r or "Presentation designer operation executed."
-
-
-
-            elif name == "anti_shoulder_surfer":
-
-                r = await loop.run_in_executor(
-
-                    None,
-
-                    lambda: anti_shoulder_surfer_tool(parameters=args, player=self.ui, speak=self.speak)
-
-                )
-
-                result = r or "Anti-Shoulder Surfer action complete."
 
 
 
@@ -4668,9 +4647,25 @@ class JarvisLive:
 
 
 
+        # Phase-10 Rust Pre-Cloud Credential Scrubber (prevents API keys/OTPs/cards leaking to Gemini)
+
+        try:
+
+            from core.rust_bridge import scrub_credentials_for_cloud
+
+            if isinstance(result, str) and result:
+
+                result, _redacted_tags = scrub_credentials_for_cloud(result)
+
+                if _redacted_tags and self.ui:
+
+                    self.ui.write_log(f"RUST-SHIELD: Redacted {', '.join(_redacted_tags)} from '{name}' output.")
+
+        except Exception:
+
+            pass
+
         print(f"[JARVIS] 📤 {name} → {str(result)[:80]}")
-
-
 
         return types.FunctionResponse(
 
@@ -4764,7 +4759,19 @@ class JarvisLive:
 
         self._silence_frames = 0
 
+        try:
 
+            from core.voice_id import get_voice_id
+
+            _voice_id = get_voice_id()
+
+        except Exception:
+
+            _voice_id = None
+
+        _vid_buf = bytearray()
+
+        _vid_verified_until = [0.0]
 
         def callback(indata, frames, time_info, status):
 
@@ -4853,6 +4860,24 @@ class JarvisLive:
 
 
             if self._is_woken and not jarvis_speaking and not self.ui.muted:
+
+                if _voice_id is not None and _voice_id.is_enrolled:
+
+                    _vid_buf.extend(data)
+
+                    if len(_vid_buf) >= SEND_SAMPLE_RATE:  # ~0.5s PCM16 window
+
+                        ok_spk, _sim = _voice_id.verify_pcm16(bytes(_vid_buf), SEND_SAMPLE_RATE)
+
+                        _vid_buf.clear()
+
+                        if ok_spk:
+
+                            _vid_verified_until[0] = time.time() + 4.0
+
+                    if time.time() > _vid_verified_until[0]:
+
+                        return
 
                 try:
 
@@ -5352,7 +5377,97 @@ class JarvisLive:
 
 
 
+def _run_smoke_test() -> None:
+
+    import json
+
+    from PyQt6.QtCore import QTimer
+
+    from core.rust_bridge import get_rust_status, is_rust_active
+
+    from core.server_security import IntegritySeal
+
+    reports = optimize_hardware()
+
+    integrity = IntegritySeal.verify_integrity()
+
+    ui = JarvisUI("face.png", show_splash=False)
+
+    icon_ok = not ui._app.windowIcon().isNull()
+
+    # Verify critical frozen runtime dependencies & PortAudio DLL
+
+    runtime_checks = {}
+
+    for mod_name in ("cv2", "google.genai", "sounddevice", "docx", "pptx", "reportlab", "PIL", "jarvis_rust_core"):
+
+        try:
+
+            mod = __import__(mod_name, fromlist=["__name__"])
+
+            if mod_name == "sounddevice":
+
+                _devs = mod.query_devices()
+
+                runtime_checks[mod_name] = f"ok ({len(_devs)} audio devices)"
+
+            else:
+
+                runtime_checks[mod_name] = "ok"
+
+        except Exception as _exc:
+
+            runtime_checks[mod_name] = f"ERR: {_exc}"
+
+    payload = {
+
+        "status": "OK",
+
+        "frozen": bool(getattr(sys, "frozen", False)),
+
+        "base_dir": str(get_base_dir()),
+
+        "rust_active": bool(is_rust_active()),
+
+        "rust_info": get_rust_status(),
+
+        "integrity_status": integrity.get("status"),
+
+        "integrity_valid": bool(integrity.get("is_valid")),
+
+        "window_icon_loaded": bool(icon_ok),
+
+        "ui_mode": getattr(ui, "_ui_mode", "unknown"),
+
+        "hw_reports": len(reports),
+
+        "runtime_checks": runtime_checks,
+
+    }
+
+    out_path = get_base_dir() / "memory" / "smoke_test_result.json"
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    print(json.dumps(payload, indent=2))
+
+    QTimer.singleShot(250, ui._app.quit)
+
+    ui.root.mainloop()
+
+
+
+
+
 def main():
+
+    if "--smoke-test" in sys.argv:
+
+        _run_smoke_test()
+
+        return
 
     reports = optimize_hardware()
 

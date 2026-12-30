@@ -9,10 +9,8 @@ import struct
 from pathlib import Path
 
 from core.rust_bridge import (
-    analyze_frame_motion_and_peeker,
     analyze_humanizer_metrics,
     analyze_pcm16_audio,
-    apply_privacy_blur,
     audit_citations,
     audit_files_for_secrets,
     check_online,
@@ -120,28 +118,13 @@ def test_rust_document_qa_and_humanizer():
     assert metrics["burstiness_cv"] > 0.25
 
 
-def test_rust_camera_vision_and_privacy_blur():
-    """Tests sub-millisecond RGB/BGR frame motion diffing, peeker zone detection, and native box blur."""
-    w, h = 64, 48
-    frame_a = bytes([40] * (w * h * 3))
-    # Create frame_b with strong change in the outer peeker zone (left/right edges)
-    frame_b_list = [40] * (w * h * 3)
-    for y in range(int(h * 0.6)):
-        for x in range(int(w * 0.2)):
-            idx = (y * w + x) * 3
-            frame_b_list[idx] = 220
-            frame_b_list[idx + 1] = 220
-            frame_b_list[idx + 2] = 220
-    frame_b = bytes(frame_b_list)
-
-    vision = analyze_frame_motion_and_peeker(frame_b, frame_a, w, h, 3, motion_threshold=20)
-    assert vision["motion_pct"] > 1.0
-    assert vision["peeker_zone_pct"] > 5.0
-    assert vision["peeker_suspected"] is True
-
-    blurred = apply_privacy_blur(frame_b, w, h, 3, radius=3)
-    assert len(blurred) == len(frame_b)
-    assert blurred != frame_b
+def test_rust_face_histogram_correlation():
+    """Tests native Rust 256-bin grayscale face histogram Pearson correlation."""
+    gray_a = bytes([30] * 1024 + [120] * 2048 + [220] * 1024)
+    gray_b = bytes([30] * 1024 + [120] * 2048 + [220] * 1024)
+    gray_c = bytes([10] * 3500 + [250] * 596)
+    assert compare_grayscale_histograms(gray_a, gray_b) > 0.99
+    assert compare_grayscale_histograms(gray_a, gray_c) < 0.99
 
 
 def test_rust_audio_dsp_and_silence_detection():
@@ -352,14 +335,13 @@ def test_rust_concurrent_sandbox_stress(tmp_path: Path):
             f"Sandbox document {idx} with revenue $100 + $50 = $150 in 2025.", encoding="utf-8"
         )
 
-    frame_a = bytes([10] * (160 * 120 * 3))
-    frame_b = bytes([45] * (160 * 120 * 3))
+    gray_sample = bytes([25] * 2048 + [180] * 2048)
     pcm = struct.pack("<200h", *([1200] * 100 + [0] * 100))
 
     def _worker(iteration: int) -> bool:
-        # 1. Vision & histogram
-        vis = analyze_frame_motion_and_peeker(frame_a, frame_b, 160, 120, 3, 20)
-        assert vis["motion_pct"] > 50.0
+        # 1. Grayscale face histogram correlation
+        corr = compare_grayscale_histograms(gray_sample, gray_sample)
+        assert corr > 0.99
         # 2. Audio DSP
         aud = analyze_pcm16_audio(pcm, 16000, 300)
         assert aud["rms"] > 0.01
@@ -598,6 +580,321 @@ def test_rust_phase8_zero_chrome_and_lazy_ram():
     # 3. optimize_hardware must NOT pull cv2/pyautogui into fresh processes unnecessarily
     reports = optimize_hardware()
     assert any("Lazy-armed" in r or "OpenCV" in r for r in reports)
+
+
+def test_rust_phase9_priority1_parity(tmp_path):
+    """Parity tests for Phase-9 Priority-1 Rust migrations: personality, spectrum, humanizer, doc_qa scoring, agent planner/error_handler."""
+    import pytest
+    from actions.personality_engine import PERSONALITY_PRESETS, get_personality_instruction
+    from core.emotional_spectrum import SPECTRUM_STATES, EmotionalSpectrumEngine
+    from core.humanizer import humanize_document_sections, humanize_slides_spec, humanizer_tool
+    from core.document_qa.models import (
+        DocumentCategory, IssueSeverity, QAStatus, QualityScorecard, ValidationIssue,
+    )
+    from core.rust_bridge import (
+        evaluate_error_decision,
+        parse_plan_json,
+        resolve_emotional_state,
+        resolve_personality_mode,
+        build_spectrum_prompt_injection,
+        compute_qa_dimension_score,
+    )
+    from agent.error_handler import generate_fix
+    from agent.planner import _fallback_plan, _sanitize_steps
+
+    # 1. Personality engine parity
+    assert len(PERSONALITY_PRESETS) == 16
+    assert resolve_personality_mode("Master Yoda") == "yoda"
+    assert resolve_personality_mode("angry chef") == "gordon_ramsay"
+    assert resolve_personality_mode("custom_stark", ["custom_stark"]) == "custom_stark"
+    assert resolve_personality_mode("") == "classic_jarvis"
+    assert resolve_personality_mode("totally_unknown_mode") == "classic_jarvis"
+    instr = get_personality_instruction("classic_jarvis")
+    assert "[PERSONALITY MODE: CLASSIC MCU JARVIS]" in instr
+
+    # 2. Emotional spectrum parity
+    assert len(SPECTRUM_STATES) == 12
+    assert SPECTRUM_STATES["TACTICAL"]["rgb"] == (0, 240, 255)
+    assert resolve_emotional_state("frustrated") == "FRUSTRATED"
+    assert resolve_emotional_state("skept") == "SKEPTICAL"
+    assert resolve_emotional_state("nonexistent_state_xyz") is None
+    inj = build_spectrum_prompt_injection("CHALLENGING", 0.9, "Rust Safety")
+    assert "ACTIVE SPARRING TOPIC: Rust Safety" in inj and "90%" in inj
+    eng = EmotionalSpectrumEngine()
+    assert "RESPONSE MATCHING MANDATE" in eng.get_spectrum_prompt_injection()
+
+    # 3. Humanizer slides & sections deterministic parity
+    slides, s_rep = humanize_slides_spec([
+        {
+            "title": "Delve into a paradigm shift",
+            "bullets": ["We must utilize robust seamless tools.", {"label": "Leverage pivotal value"}],
+            "cards": [{"head": "Unlock the potential of AI"}],
+        }
+    ])
+    assert "delve" not in slides[0]["title"].lower()
+    assert "paradigm shift" not in slides[0]["title"].lower()
+    assert "delve" not in s_rep["flagged_phrases"]
+    empty_slides, empty_rep = humanize_slides_spec([])
+    assert empty_slides == [] and empty_rep["word_count"] == 0
+
+    secs, sec_rep = humanize_document_sections(
+        [{"heading": "Multifaceted Overview", "content": "   ", "callout": "It is important to note that Rust helps.", "bullets": ["Foster innovation"]}],
+        use_llm=False,
+    )
+    assert secs[0]["content"] == "" and "many-sided" in secs[0]["heading"].lower()
+    assert sec_rep["word_count"] > 0
+    assert "=== J.A.R.V.I.S. HUMAN & AI-DETECTOR SCAN ===" in humanizer_tool({"action": "scan", "text": "Short human note here."})
+
+    # 4. Document QA scoring & markdown formatting parity
+    sc = QualityScorecard(
+        document_title="Phase9 Spec",
+        category=DocumentCategory.TECHNICAL,
+        file_format="docx",
+        factual_reliability=90.0,
+        source_integrity=85.0,
+    )
+    assert sc.compute_overall_score() == 95.8
+    sc.issues = [ValidationIssue(severity=IssueSeverity.HIGH, code="WARN_TEST", message="Needs review", section="Intro")]
+    assert sc.determine_status(75.0) == QAStatus.REQUIRES_USER_REVIEW
+    sc.issues.append(ValidationIssue(severity=IssueSeverity.CRITICAL, code="BAD_MATH", message="2+2=5"))
+    assert sc.determine_status(75.0) == QAStatus.NEEDS_REVISION
+    md = sc.to_markdown()
+    assert "🔴 NEEDS REVISION" in md and "BAD_MATH" in md and "| Technical Correctness | 100.0% | ✓ | 15% |" in md
+    assert compute_qa_dimension_score(["CRITICAL", "HIGH", "LOW"], 25, 15, 5) == 55.0
+
+    # 5. Agent planner & error handler guards parity (including Unicode 200-char slicing)
+    long_uni = "🚀" * 250
+    parsed = parse_plan_json(
+        '```json\n{"goal":"test","steps":[{"step":1,"tool":"generated_code","description":"' + long_uni + '"}]}\n```',
+        "fallback goal",
+    )
+    assert parsed["steps"][0]["tool"] == "web_search"
+    assert len(parsed["steps"][0]["parameters"]["query"]) == 200
+    assert _sanitize_steps([{"tool": "cmd_control", "description": "danger"}], "g")[0]["tool"] == "web_search"
+    assert _fallback_plan("check ram")["steps"][0]["tool"] == "web_search"
+    with pytest.raises(ValueError):
+        parse_plan_json('{"goal": "no_steps"}', "g", require_steps_list=True)
+
+    forced, d_val, reason, _, _ = evaluate_error_decision("retry", False, 2, 2, "timeout error")
+    assert forced is True and d_val == "replan" and "Failed 2 times" in reason
+    forced2, d_val2, _, _, c_msg = evaluate_error_decision("skip", True, 1, 3, "err")
+    assert forced2 is False and d_val2 == "replan" and "critical" in c_msg.lower()
+    fixed = generate_fix({"step": 3, "description": long_uni, "critical": True}, "err", "")
+    assert fixed["tool"] == "web_search" and len(fixed["parameters"]["query"]) == 200 and fixed["critical"] is True
+
+
+def test_rust_phase10_sovereign_pilot_features(tmp_path):
+    """Phase 10 parity & safety tests for all 6 Sovereign Pilot Rust subsystems + instant commands."""
+    import math
+    import struct
+    from core import rust_bridge as rb
+    from core.voice_id import RustVoiceID
+    from actions.computer_control import computer_control
+    from actions.agent_desktop import agent_desktop_control
+
+    assert rb.is_rust_active(), "jarvis_rust_core must be active"
+    status = rb.get_rust_status()
+    assert status["version"].startswith("108.")
+    for sub in (
+        "pilot_panic_guard",
+        "credential_stripper",
+        "local_screen_ocr",
+        "voice_id_rust",
+        "pilot_command_parser",
+        "instant_rust_commands",
+    ):
+        assert sub in status["subsystems"], f"Missing Phase-10 Rust subsystem: {sub}"
+
+    # 1. Win32 Double-Esc & mouse-wiggle panic brake
+    rb.pilot_disarm_panic_brake()
+    assert rb.pilot_check_mouse_displacement(100, 100, 110, 110, 120) is False
+    assert rb.pilot_check_mouse_displacement(100, 100, 300, 100, 120) is True
+    rb.pilot_arm_panic_brake(mouse_threshold_px=120, double_esc_window_ms=750)
+    assert rb.pilot_record_escape_tap(1000, 750) is False
+    assert rb.pilot_record_escape_tap(1400, 750) is True
+    tripped, reason = rb.pilot_check_panic_brake()
+    assert tripped is True and reason == "double_escape"
+    abort_msg = computer_control({"action": "click", "x": 10, "y": 10})
+    assert "PILOT ABORTED" in abort_msg and "double_escape" in abort_msg
+    rb.pilot_disarm_panic_brake()
+
+    # 2. Pre-cloud Rust Credential Scrubber & Sensitive UI Lock (synthetic pieces to avoid static audit noise)
+    fake_gkey = "AIza" + "SyDummyTestKey1234567890abcdefghijk"
+    fake_okey = "sk-" + "projDummyKey1234567890abcdefgh"
+    fake_nv = "nvapi-" + "1234567890abcdefghij123456"
+    fake_gh = "ghp_" + "A" * 36
+    fake_card = "4532 " + "0151 " + "1283 " + "0366"  # Luhn-valid test number
+    non_luhn = "1234 " + "5678 " + "9012 " + "3457"   # Not Luhn-valid
+    sample = (
+        f"keys: {fake_gkey} {fake_okey} {fake_nv} {fake_gh} "
+        f"otp: 849201 card={fake_card} order={non_luhn}"
+    )
+    scrubbed, tags = rb.scrub_credentials_for_cloud(sample)
+    assert fake_gkey not in scrubbed and fake_okey not in scrubbed
+    assert fake_nv not in scrubbed and fake_gh not in scrubbed
+    assert "849201" not in scrubbed and fake_card not in scrubbed
+    assert non_luhn in scrubbed
+    assert "google_api_key" in tags and "nvidia_api_key" in tags and "payment_card" in tags
+
+    blk, _ = rb.is_sensitive_ui_target("Enter Password", "Login")
+    assert blk is True
+    blk2, _ = rb.is_sensitive_ui_target("Search", "Bitwarden Vault")
+    assert blk2 is True
+    blk3, _ = rb.is_sensitive_ui_target("Play", "Spotify")
+    assert blk3 is False
+
+    # 3. Local Windows OCR line filtering + live WinRT OCR check on synthetic PNG
+    ocr_txt, has_sec, red_cnt = rb.filter_and_redact_ocr_lines([
+        "Project Status: Green",
+        "Password: mySecretValue",
+        "पासवर्ड दर्ज करें",
+        f"Token {fake_okey}",
+        "Project Status: Green",
+    ])
+    assert has_sec is True and red_cnt >= 3
+    assert "mySecretValue" not in ocr_txt and fake_okey not in ocr_txt
+    assert ocr_txt.count("Project Status: Green") == 1
+
+    from PIL import Image, ImageDraw, ImageFont
+    img_path = tmp_path / "ocr_probe.png"
+    im = Image.new("RGB", (900, 260), (255, 255, 255))
+    dr = ImageDraw.Draw(im)
+    try:
+        font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 40)
+    except Exception:
+        font = None
+    dr.text((30, 35), "JARVIS LOCAL OCR TEST", fill=(0, 0, 0), font=font)
+    dr.text((30, 125), "Password: HiddenSecret99", fill=(0, 0, 0), font=font)
+    im.save(img_path)
+    ok_ocr, extracted, sec_flag, rcnt = rb.run_windows_local_ocr(img_path)
+    assert ok_ocr is True, f"Windows WinRT OCR failed: {extracted}"
+    assert "JARVIS" in extracted.upper()
+    assert "HiddenSecret99" not in extracted
+    assert sec_flag is True and rcnt >= 1
+
+    # 4. Pure-Rust 36-dim Speaker Voiceprint ID (distinct synthetic harmonic voices)
+    def _synth_voice(f0: float, duration_s: float = 0.8, sr: int = 16000) -> bytes:
+        n = int(sr * duration_s)
+        samples = []
+        for i in range(n):
+            t = i / sr
+            val = (
+                0.45 * math.sin(2 * math.pi * f0 * t)
+                + 0.25 * math.sin(2 * math.pi * (2 * f0) * t)
+                + 0.15 * math.sin(2 * math.pi * (3 * f0) * t)
+                + 0.08 * math.sin(2 * math.pi * (4 * f0) * t)
+            )
+            samples.append(int(max(-1.0, min(1.0, val)) * 24000))
+        return struct.pack("<" + "h" * n, *samples)
+
+    owner_clip1 = _synth_voice(135.0)
+    owner_clip2 = _synth_voice(138.0)
+    other_clip = _synth_voice(340.0)
+    vp_file = tmp_path / "owner_voiceprint.json"
+    vid = RustVoiceID(path=vp_file, threshold=0.90)
+    assert vid.is_enrolled is False
+    ok_enr, msg_enr = vid.enroll_from_pcm_samples([owner_clip1, owner_clip2], sample_rate=16000)
+    assert ok_enr is True and "pure Rust" in msg_enr and vp_file.is_file()
+
+    vid_reloaded = RustVoiceID(path=vp_file, threshold=0.90)
+    assert vid_reloaded.is_enrolled is True
+    ok_same, sim_same = vid_reloaded.verify_pcm16(_synth_voice(136.0), 16000)
+    ok_diff, sim_diff = vid_reloaded.verify_pcm16(other_clip, 16000)
+    assert ok_same is True and sim_same > sim_diff
+    assert ok_diff is False
+
+    # 5. Streaming Pilot parser, compact UI mapper & risk guard
+    compact_txt, hidden = rb.format_ui_controls_compact(
+        [
+            ("@e1", "Button", "Next Page"),
+            ("@e2", "Edit", "Enter Password"),
+            ("@e3", "Button", "Send Email"),
+        ],
+        window_title="Mail Client",
+    )
+    assert hidden == 1 and "Password" not in compact_txt
+    assert "[1] button \"Next Page\" (@e1)" in compact_txt
+    assert "[2] button \"Send Email\" (@e3)" in compact_txt
+
+    cmds = rb.batch_parse_pilot_script(
+        '# comment\nclick @e1\ntype 2 "Hello Akul"\nscroll down 4\nwait 0.5s\ndone'
+    )
+    assert [c["op"] for c in cmds] == ["click", "type", "scroll", "wait", "done"]
+    assert cmds[1]["target"] == "2" and cmds[1]["text"] == "Hello Akul"
+    assert cmds[2]["direction"] == "down" and cmds[2]["amount"] == "4"
+
+    assert rb.classify_pilot_command_risk("type", "Password", "Browser")[0] == "BLOCKED"
+    assert rb.classify_pilot_command_risk("click", "Send Email", "Gmail")[0] == "CONFIRM"
+    assert rb.classify_pilot_command_risk("click", "Next Page", "Docs")[0] == "SAFE"
+
+    blocked_res = agent_desktop_control({"action": "type", "target": "Password", "text": "abc"})
+    assert "SECURITY BLOCK" in blocked_res
+    confirm_res = agent_desktop_control({"action": "click", "target": "Send Email", "app": "Mail"})
+    assert "CONFIRMATION REQUIRED" in confirm_res
+
+    # 6. Instant zero-LLM Rust command dispatcher
+    matched, aid, msg = rb.dispatch_instant_rust_command("stop pilot")
+    assert matched is True and aid == "pilot_stop" and "RUST INSTANT" in msg
+    matched_no, _, _ = rb.dispatch_instant_rust_command("write a poem about mars")
+    assert matched_no is False
+
+
+def test_rust_phase11_speech_coach():
+    """Phase 11 tests for JARVIS natural spoken diction, voice sanitizer, error translator & cadence auditor."""
+    from core import rust_bridge as rb
+
+    status = rb.get_rust_status()
+    assert "108.11.0" in status["version"]
+    assert "speech_coach" in status["subsystems"]
+
+    # 1. Spoken text cleaner strips telemetry tags, stage directions, markdown, raw paths, URLs, AI openers & snake_case
+    messy = (
+        "[RUST INSTANT] Certainly! *chuckles dryly* I have successfully executed **file_generator** "
+        "and saved it to C:\\Users\\Akul\\OneDrive\\Desktop\\pitch.pptx — see https://github.com/akul/repo"
+    )
+    clean = rb.prepare_text_for_speech(messy)
+    assert "[RUST INSTANT]" not in clean
+    assert "Certainly" not in clean
+    assert "chuckles" not in clean and "*" not in clean
+    assert "file_generator" not in clean and "the document builder" in clean
+    assert "C:\\Users" not in clean and "pitch.pptx on your Desktop" in clean
+    assert "https://" not in clean and "github.com" in clean
+
+    # 2. Calm, human spoken error translation (no raw snake_case or Python stack names)
+    err_spoken = rb.format_spoken_tool_error("web_search", "TimeoutError: Read timed out after 30s", "sir")
+    assert "web_search" not in err_spoken and "TimeoutError" not in err_spoken
+    assert "web search" in err_spoken and "timed out" in err_spoken
+
+    err_perm = rb.format_spoken_tool_error("file_controller", "PermissionError: [WinError 5] Access is denied", "sir")
+    assert "your files" in err_perm and "Windows blocked access" in err_perm
+
+    # 3. Spoken cadence auditor distinguishes crisp JARVIS speech from robotic bot output
+    good_score, good_issues = rb.audit_spoken_cadence(
+        "Your eight-slide pitch deck's sitting on the Desktop, sir — clean layout, zero filler."
+    )
+    assert good_score == 100 and good_issues == []
+
+    bad_score, bad_issues = rb.audit_spoken_cadence(
+        "Certainly, sir! *arches eyebrow* As an AI language model, I will delve into **web_search** at https://example.com right away, sir!"
+    )
+    assert bad_score <= 25
+    assert "robotic_ai_cliche" in bad_issues
+    assert "spoken_stage_direction_asterisks" in bad_issues
+    assert "raw_url_or_windows_path" in bad_issues
+    assert "leaked_snake_case_identifier" in bad_issues
+    assert "overused_sir_repetition" in bad_issues
+
+    # 4. Speech training prompt block & updated HumanReactions directives have no literal asterisk stage directions
+    block = rb.build_speech_training_block("sir", "classic_jarvis")
+    assert "[SPOKEN VOICE & DICTION TRAINING — LIVE AUDIO]" in block
+    assert "Paul Bettany" in block and "Spotify's up." in block
+
+    hr_dir = rb.get_human_reactions_engine().get_prompt_directives()
+    assert "NEVER read asterisk stage directions aloud" in hr_dir
+    assert "*coughs softly*" not in hr_dir
+
+
+
 
 
 
